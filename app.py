@@ -1,0 +1,752 @@
+from collections import defaultdict
+
+import streamlit as st
+from html import escape
+
+from utils.game_logic import is_correct, load_questions
+
+
+st.set_page_config(page_title="Jeopardy", layout="wide")
+
+QUESTIONS = load_questions()
+questions_by_category = defaultdict(list)
+for question in QUESTIONS:
+    questions_by_category[question["category"]].append(question)
+
+categories = list(questions_by_category)
+
+if "teams" not in st.session_state:
+    st.session_state.teams = ["Team 1", "Team 2", "Team 3"]
+if "scores" not in st.session_state:
+    st.session_state.scores = {team: 0 for team in st.session_state.teams}
+if "used" not in st.session_state:
+    st.session_state.used = set()
+if "winner_by_clue" not in st.session_state:
+    st.session_state.winner_by_clue = {}
+
+TEAM_COLORS = [
+    "#FF4D4D", "#50C878", "#B57EDC", "#54A0FF", "#FF9F43",
+    "#48DBFB", "#26C6DA", "#FD79A8", "#00CEC9", "#A3CB38",
+    "#E17055", "#D63031",
+]
+
+def get_team_color(team: str) -> str:
+    if team not in st.session_state.teams:
+        return "#FFFFFF"
+    team_index = st.session_state.teams.index(team)
+    return TEAM_COLORS[team_index % len(TEAM_COLORS)]
+
+if "selected_question" not in st.session_state:
+    st.session_state.selected_question = None
+if "page" not in st.session_state:
+    st.session_state.page = "board"
+if "question_answered" not in st.session_state:
+    st.session_state.question_answered = False
+if "last_answer_correct" not in st.session_state:
+    st.session_state.last_answer_correct = False
+if "score_history" not in st.session_state:
+    st.session_state.score_history = [
+        {"Round": 0, **st.session_state.scores}
+    ]
+
+if st.query_params.get("reset_board") == "1":
+    st.session_state.used = set()
+    st.session_state.winner_by_clue = {}
+    st.session_state.selected_question = None
+    st.session_state.question_answered = False
+    st.session_state.last_answer_correct = False
+    st.query_params.clear()
+    st.rerun()
+
+st.markdown(
+    """
+    <style>
+    :root {
+        --jeopardy-blue: #071B52;
+        --panel-blue: #123B91;
+        --gold: #FFD84D;
+        --soft-white: #F7F9FF;
+    }
+    .stApp {
+        background: radial-gradient(circle at top, #123B91 0, #071B52 52%, #05143D 100%);
+        color: white;
+    }
+    .block-container {
+        max-width: 1180px;
+        padding-top: 0 !important;
+        padding-bottom: 3rem;
+    }
+    header[data-testid="stHeader"] {
+        display: none !important;
+        height: 0 !important;
+        min-height: 0 !important;
+    }
+    [data-testid="stAppViewContainer"] {
+        padding-top: 0 !important;
+    }
+    [data-testid="stAppViewBlockContainer"] {
+        padding-top: 0 !important;
+        margin-top: 0 !important;
+    }
+    h1, h2, h3, p, label {
+        color: var(--soft-white) !important;
+    }
+    h1 {
+        text-align: center;
+        width: 100%;
+        margin-bottom: 0.35rem;
+        letter-spacing: 0;
+    }
+    [data-testid="stCaptionContainer"] {
+        color: #DCE6FF;
+    }
+    .category {
+        background: #123B91;
+        color: white;
+        text-align: center;
+        font-size: clamp(17px, 1.6vw, 22px);
+        line-height: 1.15;
+        font-weight: 800;
+        height: 86px;
+        min-height: 86px;
+        margin-bottom: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px;
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
+    }
+    .category.category-long {
+        font-size: 17px;
+        line-height: 1.1;
+        padding: 6px;
+    }
+    div.stButton {
+        height: 68px;
+        min-height: 68px;
+        margin: 0;
+    }
+    div.stButton > button {
+        background-color: var(--panel-blue);
+        color: #FFD84D;
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        border-radius: 6px;
+        height: 68px;
+        min-height: 68px;
+        max-height: 68px;
+        width: 100%;
+        font-size: 25px;
+        font-weight: 800;
+        line-height: 68px;
+        box-shadow: 0 5px 12px rgba(0, 0, 0, 0.16);
+        transition: transform 120ms ease, background-color 120ms ease;
+    }
+    div.stButton > button p {
+        color: #FFD84D !important;
+        margin: 0;
+        line-height: inherit;
+        text-align: center;
+    }
+    div.stButton > button:hover {
+        background-color: #2457B8;
+        color: #FFD84D;
+        border-color: var(--gold);
+        transform: translateY(-1px);
+    }
+    div.stButton > button:disabled {
+        height: 68px;
+        min-height: 68px;
+        max-height: 68px;
+        background-color: #0B2A68;
+        color: #FFD84D;
+        border: 2px solid #FFFFFF;
+        box-shadow: none;
+    }
+    [data-testid="stHorizontalBlock"] {
+        gap: 8px !important;
+    }
+    [data-testid="stHorizontalBlock"] [data-testid="stVerticalBlock"] {
+        gap: 8px !important;
+    }
+    [data-testid="stColumn"] {
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+    }
+    [data-testid="stHorizontalBlock"] [data-testid="stVerticalBlock"] [data-testid="element-container"] {
+        margin-bottom: 0;
+        padding-bottom: 0;
+    }
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="column"]:nth-child(5))
+    > [data-testid="column"] [data-testid="stVerticalBlock"]
+    > [data-testid="element-container"]:nth-child(2) [data-testid="stButton"] {
+        margin-top: 8px !important;
+    }
+    div[role="radiogroup"] label {
+        width: 100%;
+        min-height: 52px;
+        margin: 5px 0;
+        padding: 10px 14px;
+        background: rgba(18, 59, 145, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 8px;
+        align-items: center;
+    }
+    div[role="radiogroup"] label:hover {
+        background: #2457B8;
+        border-color: var(--gold);
+    }
+    div[role="radiogroup"] label p {
+        font-size: 21px;
+        font-weight: 700;
+    }
+    div[role="radiogroup"] svg {
+        width: 20px;
+        height: 20px;
+    }
+    [data-testid="stForm"] {
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 10px;
+        background: rgba(5, 20, 61, 0.42);
+        padding: 18px;
+    }
+    [data-testid="stFormSubmitButton"] button {
+        min-height: 46px;
+        width: auto;
+        padding: 0 24px;
+        margin-top: 8px;
+    }
+    [data-testid="stSuccess"] {
+        background-color: #145A32;
+        color: #FFFFFF !important;
+        border: 2px solid #5CDB95;
+        border-radius: 8px;
+        font-size: 22px;
+        font-weight: 800;
+        text-align: center;
+        box-shadow: 0 6px 16px rgba(92, 219, 149, 0.24);
+    }
+    [data-testid="stError"] {
+        background-color: #8B1E1E;
+        color: #FFFFFF !important;
+        border: 2px solid #FF6B6B;
+        border-radius: 8px;
+        font-size: 22px;
+        font-weight: 800;
+        text-align: center;
+        box-shadow: 0 6px 16px rgba(255, 107, 107, 0.24);
+    }
+    [data-testid="stSuccess"] p,
+    [data-testid="stError"] p {
+        color: #FFFFFF !important;
+        font-size: 22px;
+        font-weight: 800;
+    }
+    .reset-board-button {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        z-index: 1000;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 36px;
+        padding: 0 12px;
+        border: 1px solid #FFD84D;
+        border-radius: 6px;
+        background: #071B52;
+        color: #FFD84D !important;
+        font-size: 13px;
+        font-weight: 800;
+        text-decoration: none !important;
+        box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
+    }
+    .reset-board-button:hover {
+        background: #2457B8;
+        color: white !important;
+        border-color: white;
+    }
+    .live-score-panel {
+        position: fixed;
+        top: 88px;
+        left: 16px;
+        z-index: 900;
+        width: 210px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+    }
+    .live-score-label {
+        color: #DCE6FF;
+        font-size: 12px;
+        font-weight: 900;
+        letter-spacing: 0;
+        margin-bottom: 1px;
+    }
+    .live-score-strip {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .live-score-card {
+        width: 210px;
+        height: 54px;
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: 44px minmax(58px, 1fr) auto;
+        align-items: center;
+        gap: 7px;
+        background: rgba(18, 59, 145, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-left: 4px solid #FFD84D;
+        border-radius: 6px;
+        padding: 6px 8px;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+    }
+    .live-place {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 900;
+    }
+    .live-team {
+        color: white;
+        font-size: 14px;
+        font-weight: 800;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .live-score {
+        color: #FFD84D;
+        font-size: 16px;
+        font-weight: 900;
+    }
+    @media (max-width: 900px) {
+        .live-score-panel {
+            position: static;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        .live-score-strip {
+            flex-direction: row;
+            flex-wrap: wrap;
+        }
+        .live-score-card {
+            width: 210px;
+        }
+        .reset-board-button {
+            right: 12px;
+            bottom: 12px;
+        }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.title("JEOPARDY!")
+
+nav1, nav2, nav3 = st.columns(3)
+with nav1:
+    if st.button("JEOPARDY BOARD", use_container_width=True):
+        st.session_state.page = "board"
+        st.rerun()
+with nav2:
+    if st.button("SCOREBOARD", use_container_width=True):
+        st.session_state.page = "scoreboard"
+        st.rerun()
+with nav3:
+    if st.button("GAME SETTINGS", use_container_width=True):
+        st.session_state.page = "settings"
+        st.rerun()
+
+st.divider()
+
+if st.session_state.page == "board":
+    ranked_board_teams = sorted(
+        st.session_state.teams,
+        key=lambda team: st.session_state.scores[team],
+        reverse=True,
+    )
+    live_place_colors = {
+        1: ("#FFD84D", "#5B4300"),
+        2: ("#C9D3E3", "#39465A"),
+        3: ("#D9A066", "#603B1F"),
+    }
+
+    live_score_cards = ['<div class="live-score-panel"><div class="live-score-label">LIVE RANKINGS</div><div class="live-score-strip">']
+    for place, team in enumerate(ranked_board_teams, start=1):
+        place_label = {1: "1st", 2: "2nd", 3: "3rd"}.get(place, str(place))
+        badge_background, badge_text = live_place_colors.get(
+            place,
+            ("#2457B8", "#FFFFFF"),
+        )
+        live_score_cards.append(
+            f'<div class="live-score-card">'
+            f'<div class="live-place" style="background:{badge_background};color:{badge_text};">{place_label}</div>'
+            f'<div class="live-team" style="color:{get_team_color(team)};">{escape(team)}</div>'
+            f'<div class="live-score">${st.session_state.scores[team]:,}</div>'
+            f'</div>'
+        )
+    live_score_cards.append('</div></div>')
+
+    st.markdown("".join(live_score_cards), unsafe_allow_html=True)
+
+    st.caption(
+        f"Played {len(st.session_state.used)} of {len(QUESTIONS)} clues"
+    )
+    board_columns = st.columns(len(categories))
+    board_border_rules = []
+
+    for category_index, (column, category) in enumerate(zip(board_columns, categories), start=1):
+        with column:
+            category_class = "category category-long" if len(category) > 20 else "category"
+            st.markdown(
+                f'<div class="{category_class}">{escape(category)}</div>',
+                unsafe_allow_html=True,
+            )
+            for index, _question in enumerate(questions_by_category[category]):
+                question_id = f"{category}_{index}"
+                value = (index + 1) * 200
+                was_used = question_id in st.session_state.used
+
+                if st.button(
+                    "—" if was_used else f"${value}",
+                    key=f"clue_{question_id}",
+                    use_container_width=True,
+                    disabled=was_used,
+                ):
+                    st.session_state.selected_question = {
+                        "category": category,
+                        "index": index,
+                        "id": question_id,
+                        "value": value,
+                    }
+                    st.session_state.question_answered = False
+                    st.session_state.page = "question"
+                    st.rerun()
+
+                if was_used:
+                    winning_team = st.session_state.winner_by_clue.get(question_id)
+                    team_color = get_team_color(winning_team) if winning_team else "#FFFFFF"
+                    element_row = index + 2
+                    board_border_rules.append(
+                        f"""
+                        [data-testid="stHorizontalBlock"]:has(> [data-testid="column"]:nth-child(5))
+                        > [data-testid="column"]:nth-child({category_index})
+                        [data-testid="stVerticalBlock"]
+                        > [data-testid="element-container"]:nth-child({element_row})
+                        [data-testid="stButton"] button {{
+                            border: 4px solid {team_color} !important;
+                            box-shadow: 0 0 14px {team_color} !important;
+                            background: #0B2A68 !important;
+                            color: #FFD84D !important;
+                        }}
+                        """
+                    )
+
+    if board_border_rules:
+        st.markdown(
+            "<style>" + "\n".join(board_border_rules) + "</style>",
+            unsafe_allow_html=True,
+        )
+
+    st.markdown(
+        '<a class="reset-board-button" href="?reset_board=1" target="_top">RESET BOARD</a>',
+        unsafe_allow_html=True,
+    )
+
+elif st.session_state.page == "question":
+    selected = st.session_state.selected_question
+    if selected is None:
+        st.session_state.page = "board"
+        st.rerun()
+
+    question = questions_by_category[selected["category"]][selected["index"]]
+
+    question_header, question_value = st.columns([4, 1])
+    with question_header:
+        st.caption(selected["category"])
+    with question_value:
+        st.markdown(
+            f'<div style="text-align:right; color:#FFD84D; font-size:28px; '
+            f'font-weight:900;">${selected["value"]}</div>',
+            unsafe_allow_html=True,
+        )
+
+    with st.container(border=True):
+        st.subheader(question["question"])
+
+    if not st.session_state.question_answered:
+        with st.form(key=f"question_form_{selected['id']}", clear_on_submit=True):
+            team_column, _ = st.columns([1, 4])
+            with team_column:
+                team = st.selectbox("Answering team", st.session_state.teams)
+
+            answer = st.radio(
+                "Choose your answer:",
+                question["options"],
+                index=None,
+            )
+            submitted = st.form_submit_button("Submit answer", type="primary")
+
+        if submitted:
+            if answer is None:
+                st.warning("Choose an answer before submitting.")
+            else:
+                st.session_state.last_answer_correct = is_correct(question, answer)
+                st.session_state.used.add(selected["id"])
+                st.session_state.winner_by_clue[selected["id"]] = team
+                if st.session_state.last_answer_correct:
+                    st.session_state.scores[team] += selected["value"]
+                st.session_state.question_answered = True
+                st.rerun()
+    else:
+        if st.session_state.last_answer_correct:
+            st.markdown(
+                f"""
+                <div style="
+                    background: linear-gradient(135deg, #0B7A3E 0%, #20C997 100%);
+                    border: 3px solid #8FFFC1;
+                    border-radius: 10px;
+                    box-shadow: 0 10px 24px rgba(32, 201, 151, 0.35);
+                    color: white;
+                    font-size: 28px;
+                    font-weight: 900;
+                    letter-spacing: 0;
+                    margin: 18px 0;
+                    padding: 22px;
+                    text-align: center;
+                ">
+                    CORRECT! +${selected['value']}
+                    <div style="font-size: 20px; font-weight: 700; margin-top: 10px;">
+                        The correct answer is:
+                    </div>
+                    <div style="
+                        display: inline-block;
+                        margin-top: 8px;
+                        padding: 10px 18px;
+                        background: #E9FFF3;
+                        color: #0B5D32;
+                        border: 3px solid #8FFFC1;
+                        border-radius: 6px;
+                        box-shadow: 0 6px 16px rgba(143, 255, 193, 0.35);
+                        font-size: 30px;
+                        font-weight: 900;
+                    ">{escape(question['answer'])}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                f"""
+                <div style="
+                    background: linear-gradient(135deg, #8B1E1E 0%, #E44D4D 100%);
+                    border: 3px solid #FF9A9A;
+                    border-radius: 10px;
+                    box-shadow: 0 10px 24px rgba(228, 77, 77, 0.35);
+                    color: white;
+                    font-size: 24px;
+                    font-weight: 900;
+                    letter-spacing: 0;
+                    margin: 18px 0;
+                    padding: 22px;
+                    text-align: center;
+                ">
+                    INCORRECT
+                    <div style="font-size: 20px; font-weight: 700; margin-top: 10px;">
+                        The correct answer is:
+                    </div>
+                    <div style="
+                        display: inline-block;
+                        margin-top: 8px;
+                        padding: 10px 18px;
+                        background: #FFF1F2;
+                        color: #8B1E1E;
+                        border: 3px solid #FFB4B4;
+                        border-radius: 6px;
+                        box-shadow: 0 6px 16px rgba(255, 180, 180, 0.35);
+                        font-size: 30px;
+                        font-weight: 900;
+                    ">{escape(question['answer'])}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        if st.button("Return to board", type="primary"):
+            st.session_state.selected_question = None
+            st.session_state.question_answered = False
+            st.session_state.page = "board"
+            st.rerun()
+
+#Scoreboard Section
+
+elif st.session_state.page == "scoreboard":
+    st.header("SCOREBOARD")
+
+    ranked_teams = sorted(
+        st.session_state.teams,
+        key=lambda team: st.session_state.scores[team],
+        reverse=True,
+    )
+
+    place_names = {1: "1st", 2: "2nd", 3: "3rd"}
+    place_colors = {
+        1: ("#FFD84D", "#5B4300"),
+        2: ("#C9D3E3", "#39465A"),
+        3: ("#D9A066", "#603B1F"),
+    }
+
+    for place, team in enumerate(ranked_teams, start=1):
+        place_label = place_names.get(place, str(place))
+        team_color = get_team_color(team)
+        badge_background, badge_text = place_colors.get(
+            place,
+            ("#2457B8", "#FFFFFF"),
+        )
+        team_name = escape(team)
+        score = st.session_state.scores[team]
+
+        st.markdown(
+            f"""
+            <div style="
+                display: grid;
+                grid-template-columns: 82px 1fr auto;
+                align-items: center;
+                gap: 18px;
+                background: rgba(18, 59, 145, 0.72);
+                border: 2px solid {team_color};
+                border-left: 5px solid {team_color};
+                border-radius: 8px;
+                padding: 14px 18px;
+                margin-bottom: 10px;
+            ">
+                <div style="
+                    width: 64px;
+                    height: 64px;
+                    border-radius: 50%;
+                    background: {badge_background};
+                    color: {badge_text};
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: {28 if place <= 3 else 22}px;
+                    font-weight: 900;
+                ">{place_label}</div>
+                <div style="font-size: 26px; font-weight: 800; color: {team_color};">
+                    {team_name}
+                </div>
+                <div style="color: #FFD84D; font-size: 38px; font-weight: 900;">
+                    ${score:,}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.divider()
+
+    st.subheader("UPDATE TEAM POINTS")
+    st.caption("Enter positive points to add or negative points to subtract.")
+
+    with st.form("score_update_form", clear_on_submit=True):
+        input_columns = st.columns(len(st.session_state.teams))
+        point_changes = {}
+
+        for column, team in zip(input_columns, st.session_state.teams):
+            with column:
+                point_changes[team] = st.number_input(
+                    team,
+                    value=0,
+                    step=100,
+                    key=f"points_{team}",
+                )
+
+        submitted = st.form_submit_button(
+            "UPDATE ALL SCORES",
+            type="primary",
+            use_container_width=True,
+        )
+
+        if submitted:
+            for team, points in point_changes.items():
+                st.session_state.scores[team] += points
+
+            new_round = len(st.session_state.score_history)
+            st.session_state.score_history.append({
+                "Round": new_round,
+                **st.session_state.scores,
+            })
+            st.rerun()
+
+    if st.button("CLEAR SCORES", type="secondary", use_container_width=True):
+        for team in st.session_state.teams:
+            st.session_state.scores[team] = 0
+
+        st.session_state.score_history = [
+            {"Round": 0, **st.session_state.scores}
+        ]
+        st.rerun()
+
+elif st.session_state.page == "settings":
+    st.header("Game settings")
+
+    number_of_teams = st.number_input(
+        "Number of teams",
+        min_value=3,
+        max_value=12,
+        value=len(st.session_state.teams),
+        step=1,
+    )
+
+    new_teams = []
+
+    for i in range(int(number_of_teams)):
+        current_name = (
+            st.session_state.teams[i]
+            if i < len(st.session_state.teams)
+            else f"Team {i + 1}"
+        )
+
+        name = st.text_input(
+            f"Team {i + 1}",
+            value=current_name,
+            key=f"team_setting_{i}",
+        )
+
+        new_teams.append(name.strip() or f"Team {i + 1}")
+
+    if st.button("Save teams", type="primary"):
+        old_scores = st.session_state.scores.copy()
+
+        st.session_state.teams = new_teams
+        st.session_state.scores = {
+            team: old_scores.get(team, 0)
+            for team in new_teams
+        }
+
+        st.rerun()
+
+    st.divider()
+
+    st.write(f"Clues: {len(QUESTIONS)}")
+    st.write(f"Categories: {len(categories)}")
+
+    if st.button("Reset game"):
+        st.session_state.winner_by_clue = {}
+        st.session_state.scores = {
+            team: 0 for team in st.session_state.teams
+        }
+        st.session_state.used = set()
+        st.session_state.selected_question = None
+        st.session_state.question_answered = False
+        st.session_state.page = "board"
+        st.rerun()
