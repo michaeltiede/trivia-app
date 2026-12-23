@@ -1,152 +1,182 @@
 [
   {
     "category": "2026 Wrapped",
-    "question": "Which planet is known as the Red Planet?",
-    "options": ["Venus", "Mars", "Jupiter", "Mercury"],
-    "answer": "Mars"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "2026 Wrapped",
-    "question": "What gas do plants absorb from the atmosphere?",
-    "options": ["Oxygen", "Carbon dioxide", "Nitrogen", "Hydrogen"],
-    "answer": "Carbon dioxide"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "2026 Wrapped",
-    "question": "What is the largest organ in the human body?",
-    "options": ["Heart", "Brain", "Skin", "Liver"],
-    "answer": "Skin"
+    "question": "In  Januray, Zohran Mamdani became the first Muslim and Asian American mayor of New York City. Before politics, he led a hip-hop career under the stage name _________. ",
+    "options": ["Papa Zo", "Young Cardamom", "Lil' Jaan", "Young Yaar"],
+    "answer": "Young Cardamom"
   },
   {
     "category": "2026 Wrapped",
-    "question": "What is the chemical symbol for gold?",
-    "options": ["Ag", "Au", "Gd", "Go"],
-    "answer": "Au"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "2026 Wrapped",
-    "question": "How many bones are typically found in an adult human body?",
-    "options": ["186", "206", "226", "246"],
-    "answer": "206"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Mini Games",
-    "question": "What is the capital of Japan?",
-    "options": ["Seoul", "Beijing", "Tokyo", "Bangkok"],
-    "answer": "Tokyo"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Mini Games",
-    "question": "Which country has the largest population?",
-    "options": ["India", "United States", "Indonesia", "China"],
-    "answer": "India"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Mini Games",
-    "question": "Which river runs through Paris?",
-    "options": ["Rhine", "Thames", "Seine", "Danube"],
-    "answer": "Seine"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Mini Games",
-    "question": "What is the largest ocean on Earth?",
-    "options": ["Atlantic Ocean", "Indian Ocean", "Arctic Ocean", "Pacific Ocean"],
-    "answer": "Pacific Ocean"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Mini Games",
-    "question": "Mount Kilimanjaro is located in which country?",
-    "options": ["Kenya", "Tanzania", "Ethiopia", "Uganda"],
-    "answer": "Tanzania"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "History",
-    "question": "In which year did the first Moon landing take place?",
-    "options": ["1959", "1965", "1969", "1972"],
-    "answer": "1969"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "History",
-    "question": "Who was the first president of the United States?",
-    "options": ["Thomas Jefferson", "George Washington", "John Adams", "Benjamin Franklin"],
-    "answer": "George Washington"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "History",
-    "question": "The ancient city of Rome was built beside which river?",
-    "options": ["Nile", "Tiber", "Danube", "Ebro"],
-    "answer": "Tiber"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "History",
-    "question": "In which year did World War II end?",
-    "options": ["1943", "1945", "1947", "1949"],
-    "answer": "1945"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "History",
-    "question": "Who was the ancient Egyptian king known for his tomb in the Valley of the Kings?",
-    "options": ["Ramesses II", "Tutankhamun", "Akhenaten", "Cleopatra"],
-    "answer": "Tutankhamun"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Family",
-    "question": "What is the largest animal on Earth?",
-    "options": ["African elephant", "Blue whale", "Giraffe", "Whale shark"],
-    "answer": "Blue whale"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Family",
-    "question": "Which tree produces acorns?",
-    "options": ["Maple", "Oak", "Pine", "Birch"],
-    "answer": "Oak"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Family",
-    "question": "What do caterpillars become after metamorphosis?",
-    "options": ["Beetles", "Butterflies or moths", "Dragonflies", "Ladybugs"],
-    "answer": "Butterflies or moths"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Family",
-    "question": "Which biome is known for very low rainfall and extreme temperatures?",
-    "options": ["Rainforest", "Tundra", "Desert", "Grassland"],
-    "answer": "Desert"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Family",
-    "question": "What type of animal is an orca?",
-    "options": ["Shark", "Dolphin", "Seal", "Whale"],
-    "answer": "Dolphin"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Unhinged thoughts from Michael",
-    "question": "What is the name of the traditional Christmas dessert shaped like a log?",
-    "options": ["Pumpkin pie", "Yule log", "Eggnog", "Fruitcake"],
-    "answer": "Yule log"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Unhinged thoughts from Michael",
-    "question": "In the song, how many reindeer pull Santa's sleigh before Rudolph joins?",
-    "options": ["6", "8", "10", "12"],
-    "answer": "8"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Unhinged thoughts from Michael",
-    "question": "Which plant is traditionally associated with kissing underneath it?",
-    "options": ["Holly", "Mistletoe", "Ivy", "Poinsettia"],
-    "answer": "Mistletoe"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Unhinged thoughts from Michael",
-    "question": "Which country is credited with the tradition of the Christmas tree?",
-    "options": ["Germany", "France", "Norway", "Italy"],
-    "answer": "Germany"
+    "question": "",
+    "options": [""],
+    "answer": ""
   },
   {
     "category": "Unhinged thoughts from Michael",
-    "question": "What color suit does Santa Claus traditionally wear?",
-    "options": ["Green", "Blue", "Red and white", "Gold"],
-    "answer": "Red and white"
+    "question": "",
+    "options": [""],
+    "answer": ""
+  },
+    {
+    "category": "Wild Card",
+    "question": "",
+    "options": [""],
+    "answer": ""
+  },
+  {
+    "category": "Wild Card",
+    "question": "",
+    "options": [""],
+    "answer": ""
+  },
+  {
+    "category": "Wild Card",
+    "question": "",
+    "options": [""],
+    "answer": ""
+  },
+  {
+    "category": "Wild Card",
+    "question": "",
+    "options": [""],
+    "answer": ""
+  },
+  {
+    "category": "Wild Card",
+    "question": "",
+    "options": [""],
+    "answer": ""
   }
 ]
