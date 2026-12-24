@@ -13,6 +13,9 @@ class Question(TypedDict):
     image: NotRequired[str]
     rules: NotRequired[str]
     mini_game: NotRequired[str]
+    answers: NotRequired[list[str]]
+    answer_aliases: NotRequired[dict[str, list[str]]]
+    answer_images: NotRequired[dict[str, str]]
     link: NotRequired[str]
     link_label: NotRequired[str]
     manual_points: NotRequired[bool]
@@ -20,7 +23,7 @@ class Question(TypedDict):
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
-MINI_GAMES = {"guess_the_state", "guess_the_country"}
+MINI_GAMES = {"guess_the_state", "guess_the_country", "list_answers"}
 
 
 def load_questions() -> list[Question]:
@@ -84,6 +87,40 @@ def load_questions() -> list[Question]:
         if mini_game is not None:
             validated_question["mini_game"] = mini_game
 
+        if mini_game == "list_answers":
+            answers = question.get("answers")
+            answer_aliases = question.get("answer_aliases", {})
+            if (
+                not isinstance(answers, list)
+                or not answers
+                or not all(isinstance(item, str) and item for item in answers)
+                or not isinstance(answer_aliases, dict)
+                or not all(
+                    key in answers
+                    and isinstance(aliases, list)
+                    and all(isinstance(alias, str) for alias in aliases)
+                    for key, aliases in answer_aliases.items()
+                )
+            ):
+                raise ValueError(
+                    f"Question {index} (list_answers) needs an 'answers' list of text. "
+                    "'answer_aliases', if given, must map an answer to a list of other names."
+                )
+            validated_question["answers"] = answers
+            if answer_aliases:
+                validated_question["answer_aliases"] = answer_aliases
+
+            answer_images = question.get("answer_images", {})
+            if not isinstance(answer_images, dict) or not all(
+                key in answers and isinstance(file_name, str) and file_name
+                for key, file_name in answer_images.items()
+            ):
+                raise ValueError(
+                    f"Question {index} 'answer_images' must map an answer to a picture file name."
+                )
+            if answer_images:
+                validated_question["answer_images"] = answer_images
+
         rules = question.get("rules")
         if rules is not None:
             if not isinstance(rules, str):
@@ -106,10 +143,9 @@ def load_questions() -> list[Question]:
 
         image = question.get("image")
         if image is not None:
-            if not isinstance(image, str) or not (DATA_DIR / image).is_file():
-                raise ValueError(
-                    f"Question {index} image {image!r} was not found in {DATA_DIR}."
-                )
+            # A missing file is allowed (the clue page shows a warning) so you can add the picture later.
+            if not isinstance(image, str) or not image:
+                raise ValueError(f"Question {index} image must be a file name.")
             validated_question["image"] = image
 
         validated_questions.append(validated_question)
@@ -131,3 +167,15 @@ def is_correct(question: Question, selected_answer: str) -> bool:
     typed = _normalize(selected_answer)
     accepted = [question["answer"], *question.get("accepted_answers", [])]
     return bool(typed) and any(typed == _normalize(option) for option in accepted)
+
+
+def match_list_answer(question: Question, typed_answer: str) -> str | None:
+    """For list_answers questions: which listed answer was typed (or None if it's wrong)."""
+    typed = _normalize(typed_answer)
+    if not typed:
+        return None
+    aliases = question.get("answer_aliases", {})
+    for answer in question.get("answers", []):
+        if any(typed == _normalize(name) for name in [answer, *aliases.get(answer, [])]):
+            return answer
+    return None

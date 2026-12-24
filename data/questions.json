@@ -62,9 +62,9 @@
   },
   {
     "category": "Where in the World is Santa?",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "Which team won the 2026 FIFA World Cup, winning 1-0 in the final?",
+    "options": ["Argentina", "France", "Brazil", "Spain"],
+    "answer": "Spain"
   },
   {
     "category": "Where in the World is Santa?",
@@ -74,9 +74,15 @@
   },
   {
     "category": "Where in the World is Santa?",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "List the 7 countries that start with the letter U",
+    "rules": "Name all 7 to win. One wrong answer ends your turn and the next team can steal.",
+    "mini_game": "list_answers",
+    "answers": ["Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Uzbekistan"],
+    "answer_aliases": {
+      "United Arab Emirates": ["UAE"],
+      "United Kingdom": ["UK", "Great Britain", "Britain"],
+      "United States": ["USA", "US", "United States of America", "America"]
+    }
   },
   {
     "category": "Where in the World is Santa?",
@@ -94,61 +100,61 @@
     "manual_points": true
   },
   {
-    "category": "Family",
+    "category": "Elves' Workshop Playlist",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Family",
+    "category": "Elves' Workshop Playlist",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Family",
+    "category": "Elves' Workshop Playlist",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Family",
+    "category": "Elves' Workshop Playlist",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Family",
+    "category": "Elves' Workshop Playlist",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Unhinged thoughts from Michael",
+    "category": "Yule Learn Something",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Unhinged thoughts from Michael",
+    "category": "Yule Learn Something",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Unhinged thoughts from Michael",
+    "category": "Yule Learn Something",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Unhinged thoughts from Michael",
+    "category": "Yule Learn Something",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Unhinged thoughts from Michael",
+    "category": "Yule Learn Something",
     "question": "",
     "options": [""],
     "answer": ""
@@ -161,9 +167,19 @@
   },
   {
     "category": "Mrs. Claus is Drunk",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "Who's in the mix? Name both celebrities blended into this face!",
+    "rules": "Name both celebrities to win. One wrong name ends your turn and the next team can steal.",
+    "image": "celebrity-mashup.webp",
+    "mini_game": "list_answers",
+    "answers": ["Benedict Cumberbatch", "Tom Hiddleston"],
+    "answer_aliases": {
+      "Benedict Cumberbatch": ["Cumberbatch"],
+      "Tom Hiddleston": ["Hiddleston"]
+    },
+    "answer_images": {
+      "Benedict Cumberbatch": "cumberbatch.webp",
+      "Tom Hiddleston": "hiddleston.webp"
+    }
   },
   {
     "category": "Mrs. Claus is Drunk",

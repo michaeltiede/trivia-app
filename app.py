@@ -4,7 +4,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from html import escape
 
-from utils.game_logic import DATA_DIR, is_correct, load_questions
+from utils.game_logic import DATA_DIR, is_correct, load_questions, match_list_answer
 from utils.us_states import random_state_point
 from utils.world_countries import random_country_point
 
@@ -134,6 +134,155 @@ def show_map_game(spot: dict, mini_game: str, reveal: bool) -> None:
     st.plotly_chart(figure, config={"staticPlot": True}, theme=None)
 
 
+def show_answer_images(question, names: list[str]) -> None:
+    """Side-by-side pictures (with captions) for the given answers, if the question has them."""
+    pictures = [
+        (name, DATA_DIR / question["answer_images"][name])
+        for name in names
+        if name in question.get("answer_images", {})
+    ]
+    if not pictures:
+        return
+    # Empty columns on both sides keep the pictures centered.
+    columns = st.columns([1] * (len(pictures) + 2))[1:-1]
+    for column, (name, path) in zip(columns, pictures):
+        with column:
+            if path.is_file():
+                st.image(str(path), caption=name, width=180)
+            else:
+                st.warning(f"Picture not found: data\\{path.name}")
+
+
+def render_list_game(question, selected) -> None:
+    """A team types answers one at a time until they've named them all or get one wrong."""
+    clue_id = selected["id"]
+    game = st.session_state.list_games.setdefault(
+        clue_id, {"team": None, "guesses": [], "attempted": [], "result": None}
+    )
+    answers = question["answers"]
+    found = [guess["match"] for guess in game["guesses"] if guess["match"] and not guess["duplicate"]]
+    last_guess_wrong = bool(game["guesses"]) and game["guesses"][-1]["match"] is None
+
+    if game["result"] is None:
+        available_teams = [team for team in st.session_state.teams if team not in game["attempted"]]
+        if game["attempted"]:
+            st.subheader("STEAL")
+        if game["team"] is None:
+            team_column, _ = st.columns([1, 4])
+            with team_column:
+                picked_team = st.selectbox(
+                    "Stealing team" if game["attempted"] else "Answering team",
+                    available_teams,
+                    key=f"list_team_{clue_id}_{len(game['attempted'])}",
+                )
+        else:
+            picked_team = game["team"]
+            st.markdown(
+                f'<div style="font-size:22px; font-weight:800; color:{get_team_color(picked_team)};">'
+                f"{escape(picked_team)} is answering</div>",
+                unsafe_allow_html=True,
+            )
+
+        guess_lines = []
+        for guess in game["guesses"]:
+            if guess["match"] is None:
+                icon, note, color = "❌", "", "#FF9A9A"
+            elif guess["duplicate"]:
+                icon, note, color = "⚠️", " (already listed)", "#FFD84D"
+            else:
+                icon, note, color = "✅", "", "#8FFFC1"
+            guess_lines.append(
+                f'<div style="color:{color};">{icon} {escape(guess["text"])}{note}</div>'
+            )
+        st.markdown(
+            f"""
+            <div style="
+                background: rgba(5, 20, 61, 0.42);
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                border-radius: 10px;
+                font-size: 24px;
+                font-weight: 800;
+                margin: 10px 0;
+                padding: 14px 18px;
+            ">
+                <div style="color:#FFD84D; margin-bottom:6px;">FOUND {len(found)} OF {len(answers)}</div>
+                {"".join(guess_lines)}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        show_answer_images(question, found)
+
+        if not last_guess_wrong:
+            with st.form(key=f"list_form_{clue_id}", clear_on_submit=True):
+                typed_answer = st.text_input("Type an answer:")
+                answer_submitted = st.form_submit_button("Submit", type="primary")
+
+            if answer_submitted and typed_answer.strip():
+                game["team"] = picked_team
+                match = match_list_answer(question, typed_answer)
+                game["guesses"].append(
+                    {"text": typed_answer.strip(), "match": match, "duplicate": match in found}
+                )
+                if match and match not in found and len(found) + 1 == len(answers):
+                    game["result"] = "won"
+                    st.session_state.scores[picked_team] += selected["value"]
+                    st.session_state.winner_by_clue[clue_id] = picked_team
+                    st.session_state.used.add(clue_id)
+                st.rerun()
+        else:
+            teams_left = [team for team in available_teams if team != game["team"]]
+            st.error(f"{game['team']} got one wrong.")
+            if teams_left:
+                # Clears only this clue's list so the next team starts fresh.
+                if st.button("CLEAR FOR STEAL", type="primary"):
+                    game["attempted"].append(game["team"])
+                    game["team"] = None
+                    game["guesses"] = []
+                    st.rerun()
+            elif st.button("REVEAL ANSWERS", type="primary"):
+                game["attempted"].append(game["team"])
+                game["result"] = "none"
+                st.session_state.used.add(clue_id)
+                st.rerun()
+    else:
+        all_label = "both" if len(answers) == 2 else f"all {len(answers)}"
+        if game["result"] == "won":
+            headline = f"{escape(game['team'])} named {all_label}! +${selected['value']}"
+            background, border = "linear-gradient(135deg, #0B7A3E 0%, #20C997 100%)", "#8FFFC1"
+        else:
+            headline = f"No team named {all_label}"
+            background, border = "linear-gradient(135deg, #8B1E1E 0%, #E44D4D 100%)", "#FF9A9A"
+        answer_chips = "".join(
+            f'<span style="display:inline-block; margin:4px; padding:6px 12px; background:#FFFFFF; '
+            f'color:#071B52; border-radius:6px; font-size:22px;">{escape(answer)}</span>'
+            for answer in answers
+        )
+        st.markdown(
+            f"""
+            <div style="
+                background: {background};
+                border: 3px solid {border};
+                border-radius: 10px;
+                color: white;
+                font-size: 28px;
+                font-weight: 900;
+                margin: 18px 0;
+                padding: 22px;
+                text-align: center;
+            ">
+                {headline}
+                <div style="font-size: 20px; font-weight: 700; margin: 10px 0 4px;">The answers are:</div>
+                {answer_chips}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        show_answer_images(question, answers)
+        if st.button("Return to board", type="primary"):
+            return_to_board()
+
+
 def return_to_board() -> None:
     st.session_state.selected_question = None
     st.session_state.question_answered = False
@@ -171,11 +320,15 @@ if "score_history" not in st.session_state:
 if "map_game_points" not in st.session_state:
     # Random dot for each map mini game clue, kept so it doesn't move on reruns.
     st.session_state.map_game_points = {}
+if "list_games" not in st.session_state:
+    # Progress for each "list the answers" clue: current team, guesses, teams that already tried.
+    st.session_state.list_games = {}
 
 if st.query_params.get("reset_board") == "1":
     st.session_state.used = set()
     st.session_state.winner_by_clue = {}
     st.session_state.map_game_points = {}
+    st.session_state.list_games = {}
     st.session_state.selected_question = None
     st.session_state.question_answered = False
     st.session_state.last_answer_correct = False
@@ -372,6 +525,21 @@ st.markdown(
         font-size: 22px;
         font-weight: 800;
     }
+    [data-testid="stImage"] img {
+        max-height: 480px;
+        width: auto !important;
+        object-fit: contain;
+        margin: 0 auto;
+    }
+    [data-testid="stImageCaption"] {
+        color: #FFFFFF !important;
+        font-size: 20px;
+        font-weight: 800;
+        text-align: center;
+    }
+    [data-testid="stImage"] {
+        align-items: center;
+    }
     [data-testid="stLinkButton"] a {
         background: #FFD84D !important;
         border: 2px solid #FFFFFF !important;
@@ -493,7 +661,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.title("JEOPARDY!")
+st.title("MICHAELS WILD TRIVIA!")
 
 nav1, nav2, nav3 = st.columns(3)
 with nav1:
@@ -638,9 +806,13 @@ elif st.session_state.page == "question":
     with st.container(border=True):
         st.subheader(question["question"])
         if question.get("image"):
-            _, image_column, _ = st.columns([1, 2, 1])
-            with image_column:
-                st.image(str(DATA_DIR / question["image"]))
+            image_path = DATA_DIR / question["image"]
+            if image_path.is_file():
+                _, image_column, _ = st.columns([1, 2, 1])
+                with image_column:
+                    st.image(str(image_path))
+            else:
+                st.warning(f"Picture not found. Save it as data\\{question['image']}")
         if map_spot:
             remaining_steal_teams = [
                 team_name
@@ -684,7 +856,10 @@ elif st.session_state.page == "question":
             use_container_width=True,
         )
 
-    if question.get("manual_points"):
+    if question.get("mini_game") == "list_answers":
+        render_list_game(question, selected)
+
+    elif question.get("manual_points"):
         if not st.session_state.question_answered:
             st.subheader("AWARD POINTS")
             st.caption("Enter the points each team earned. Use negative numbers to subtract.")
@@ -1161,6 +1336,7 @@ elif st.session_state.page == "settings":
     if st.button("Reset game"):
         st.session_state.winner_by_clue = {}
         st.session_state.map_game_points = {}
+        st.session_state.list_games = {}
         st.session_state.scores = {
             team: 0 for team in st.session_state.teams
         }

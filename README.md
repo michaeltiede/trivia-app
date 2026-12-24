@@ -64,3 +64,21 @@ For a "guess the state" mini game, set `mini_game` to `"guess_the_state"`. The c
 ```
 
 Use `"guess_the_country"` instead for a globe with a random dot in a random country. Common names count (for example "USA", "UK", "DRC"). Once the clue is over, the map zooms in, country borders appear, and the right country is highlighted.
+
+For a "name them all" question, set `mini_game` to `"list_answers"` and list every correct answer in `answers`. The host types the team's answers one at a time and each is marked ✅ or ❌. A team must name them all to win. After a wrong answer, click **CLEAR FOR STEAL** to wipe the list for the next team. Use `answer_aliases` for other accepted names:
+
+```json
+{
+  "category": "Where in the World is Santa?",
+  "question": "List the 7 countries that start with the letter U",
+  "mini_game": "list_answers",
+  "answers": ["Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Uzbekistan"],
+  "answer_aliases": { "United States": ["USA", "US"] }
+}
+```
+
+Add `answer_images` to show a picture of each answer as soon as it's named (and all of them at the end). Put the pictures in the `data` folder:
+
+```json
+"answer_images": { "Benedict Cumberbatch": "cumberbatch.webp", "Tom Hiddleston": "hiddleston.webp" }
+```
