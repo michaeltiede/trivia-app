@@ -6,9 +6,14 @@ from typing import NotRequired, TypedDict
 class Question(TypedDict):
     category: str
     question: str
-    options: list[str]
+    options: NotRequired[list[str]]
     answer: str
+    accepted_answers: NotRequired[list[str]]
     image: NotRequired[str]
+    rules: NotRequired[str]
+    link: NotRequired[str]
+    link_label: NotRequired[str]
+    manual_points: NotRequired[bool]
 
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -30,26 +35,63 @@ def load_questions() -> list[Question]:
         category = question.get("category")
         prompt = question.get("question")
         options = question.get("options")
-        answer = question.get("answer")
+        manual_points = question.get("manual_points", False)
+        # Manually scored questions (e.g. an outside game) don't need an answer.
+        answer = question.get("answer", "" if manual_points is True else None)
+        accepted_answers = question.get("accepted_answers", [])
         if (
             not isinstance(category, str)
             or not isinstance(prompt, str)
-            or not isinstance(options, list)
-            or not all(isinstance(option, str) for option in options)
             or not isinstance(answer, str)
+            or not isinstance(manual_points, bool)
+            or not isinstance(accepted_answers, list)
+            or not all(isinstance(alt, str) for alt in accepted_answers)
+        ):
+            raise ValueError(
+                f"Question {index} must have a category, question, and answer "
+                "(accepted_answers, if given, must be a list of strings)."
+            )
+        if options is not None and (
+            not isinstance(options, list)
+            or not all(isinstance(option, str) for option in options)
             or answer not in options
         ):
             raise ValueError(
-                f"Question {index} must have a category, question, string options, "
-                "and an answer included in its options."
+                f"Question {index} options must be a list of strings that includes the answer. "
+                "Leave out options for a typed-answer question."
             )
 
         validated_question: Question = {
             "category": category,
             "question": prompt,
-            "options": options,
             "answer": answer,
         }
+        if options is not None:
+            validated_question["options"] = options
+        if accepted_answers:
+            validated_question["accepted_answers"] = accepted_answers
+        if manual_points:
+            validated_question["manual_points"] = True
+
+        rules = question.get("rules")
+        if rules is not None:
+            if not isinstance(rules, str):
+                raise ValueError(f"Question {index} rules must be text.")
+            validated_question["rules"] = rules
+
+        link = question.get("link")
+        link_label = question.get("link_label", "OPEN LINK")
+        if link is not None:
+            if (
+                not isinstance(link, str)
+                or not link.startswith(("http://", "https://"))
+                or not isinstance(link_label, str)
+            ):
+                raise ValueError(
+                    f"Question {index} link must be a web address starting with http:// or https://."
+                )
+            validated_question["link"] = link
+            validated_question["link_label"] = link_label
 
         image = question.get("image")
         if image is not None:
@@ -64,5 +106,15 @@ def load_questions() -> list[Question]:
     return validated_questions
 
 
+def _normalize(text: str) -> str:
+    return "".join(character for character in text.casefold() if character.isalnum())
+
+
 def is_correct(question: Question, selected_answer: str) -> bool:
-    return selected_answer == question["answer"]
+    if "options" in question:
+        return selected_answer == question["answer"]
+
+    # Typed answers ignore case, spaces, and punctuation ("o.g. anunoby" == "OG Anunoby").
+    typed = _normalize(selected_answer)
+    accepted = [question["answer"], *question.get("accepted_answers", [])]
+    return bool(typed) and any(typed == _normalize(option) for option in accepted)

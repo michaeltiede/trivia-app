@@ -27,68 +27,71 @@
     "category": "2026 Wrapped",
     "question": "In Game 4 of the 2026 NBA Finals, the New York Knicks beat the San Antonio Spurs 107-106 on a tip-in with 1.2 seconds left. Which Knicks player made the winning basket?",
     "image": "og-anunoby-nba-finals-tip-in-for-the-win-joe-murphy.jpg",
-    "options": ["Jalen Brunson", "Carmelo Anthony", "OG Anunoby", "Josh Hart"],
-    "answer": "OG Anunoby"
+    "answer": "OG Anunoby",
+    "accepted_answers": ["Anunoby", "OG", "Ogugua Anunoby"]
   },
   {
-    "category": "Mini Games",
+    "category": "Hold my Eggnog",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Mini Games",
+    "category": "Hold my Eggnog",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Mini Games",
+    "category": "Hold my Eggnog",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Mini Games",
+    "category": "Hold my Eggnog",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Mini Games",
+    "category": "Hold my Eggnog",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "History",
+    "category": "Where in the World is Santa?",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "History",
+    "category": "Where in the World is Santa?",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "History",
+    "category": "Where in the World is Santa?",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "History",
+    "category": "Where in the World is Santa?",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "History",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "category": "Where in the World is Santa?",
+    "question": "Where in the world is Santa? Open WorldGuessr and find out!",
+    "rules": "The guessing team, and the team in last place get to guess, closest team wins.",
+    "host_notes": "Open WorldGuessr and start a party, make it Classic Mode, team closest wins, each team gets a chance to guess.",
+    "link": "https://www.worldguessr.com/",
+    "link_label": "OPEN WORLDGUESSR",
+    "manual_points": true
   },
   {
     "category": "Family",
@@ -151,31 +154,31 @@
     "answer": ""
   },
     {
-    "category": "Wild Card",
+    "category": "Mrs. Claus is Drunk",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Wild Card",
+    "category": "Mrs. Claus is Drunk",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Wild Card",
+    "category": "Mrs. Claus is Drunk",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Wild Card",
+    "category": "Mrs. Claus is Drunk",
     "question": "",
     "options": [""],
     "answer": ""
   },
   {
-    "category": "Wild Card",
+    "category": "Mrs. Claus is Drunk",
     "question": "",
     "options": [""],
     "answer": ""

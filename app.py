@@ -36,6 +36,27 @@ def get_team_color(team: str) -> str:
     team_index = st.session_state.teams.index(team)
     return TEAM_COLORS[team_index % len(TEAM_COLORS)]
 
+
+def answer_input(question, label: str, key: str | None = None) -> str | None:
+    """Radio buttons for multiple-choice questions, a text box for typed-answer questions."""
+    if "options" in question:
+        return st.radio(label, question["options"], index=None, key=key)
+    typed_answer = st.text_input(label.replace("Choose", "Type"), key=key)
+    return typed_answer.strip() or None
+
+
+def return_to_board() -> None:
+    st.session_state.selected_question = None
+    st.session_state.question_answered = False
+    st.session_state.original_answering_team = None
+    st.session_state.steal_attempted = False
+    st.session_state.steal_correct = False
+    st.session_state.stealing_team = None
+    st.session_state.steal_attempted_teams = []
+    st.session_state.manual_awards = {}
+    st.session_state.page = "board"
+    st.rerun()
+
 if "selected_question" not in st.session_state:
     st.session_state.selected_question = None
 if "page" not in st.session_state:
@@ -257,6 +278,20 @@ st.markdown(
         color: #FFFFFF !important;
         font-size: 22px;
         font-weight: 800;
+    }
+    [data-testid="stLinkButton"] a {
+        background: #FFD84D !important;
+        border: 2px solid #FFFFFF !important;
+        min-height: 56px;
+        box-shadow: 0 6px 16px rgba(255, 216, 77, 0.3);
+    }
+    [data-testid="stLinkButton"] a p {
+        color: #071B52 !important;
+        font-size: 22px;
+        font-weight: 900;
+    }
+    [data-testid="stLinkButton"] a:hover {
+        background: #FFE680 !important;
     }
     .reset-board-button {
         position: fixed;
@@ -500,17 +535,104 @@ elif st.session_state.page == "question":
             with image_column:
                 st.image(str(DATA_DIR / question["image"]))
 
-    if not st.session_state.question_answered:
+    if question.get("rules"):
+        st.markdown(
+            f"""
+            <div style="
+                background: rgba(255, 216, 77, 0.12);
+                border-left: 5px solid #FFD84D;
+                border-radius: 6px;
+                color: #F7F9FF;
+                font-size: 20px;
+                font-weight: 700;
+                margin: 4px 0 12px;
+                padding: 12px 16px;
+            ">
+                <span style="color:#FFD84D; font-weight:900;">RULES:</span> {escape(question["rules"])}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    if question.get("link"):
+        # Opens in a new tab so this tab (and the game state) stays put.
+        st.link_button(
+            question["link_label"],
+            question["link"],
+            type="primary",
+            use_container_width=True,
+        )
+
+    if question.get("manual_points"):
+        if not st.session_state.question_answered:
+            st.subheader("AWARD POINTS")
+            st.caption("Enter the points each team earned. Use negative numbers to subtract.")
+            with st.form(key=f"manual_points_form_{selected['id']}", clear_on_submit=True):
+                award_columns = st.columns(len(st.session_state.teams))
+                awards = {}
+                for column, team in zip(award_columns, st.session_state.teams):
+                    with column:
+                        awards[team] = int(
+                            st.number_input(
+                                team,
+                                value=0,
+                                step=100,
+                                key=f"manual_points_{selected['id']}_{team}",
+                            )
+                        )
+                award_submitted = st.form_submit_button("AWARD POINTS", type="primary")
+
+            if award_submitted:
+                for team, points in awards.items():
+                    st.session_state.scores[team] += points
+                st.session_state.used.add(selected["id"])
+                # The team awarded the most points gets the clue's outline color.
+                top_team = max(awards, key=awards.get)
+                if awards[top_team] > 0:
+                    st.session_state.winner_by_clue[selected["id"]] = top_team
+                st.session_state.manual_awards = {
+                    team: points for team, points in awards.items() if points
+                }
+                st.session_state.question_answered = True
+                st.rerun()
+        else:
+            manual_awards = st.session_state.get("manual_awards", {})
+            if manual_awards:
+                award_lines = "".join(
+                    f'<div style="color:{get_team_color(team)};">'
+                    f'{escape(team)}: {"+" if points > 0 else "-"}${abs(points):,}</div>'
+                    for team, points in manual_awards.items()
+                )
+            else:
+                award_lines = "<div>No points awarded</div>"
+            st.markdown(
+                f"""
+                <div style="
+                    background: rgba(18, 59, 145, 0.85);
+                    border: 3px solid #FFD84D;
+                    border-radius: 10px;
+                    font-size: 26px;
+                    font-weight: 900;
+                    margin: 18px 0;
+                    padding: 22px;
+                    text-align: center;
+                ">
+                    <div style="color:#FFD84D; margin-bottom: 10px;">POINTS AWARDED</div>
+                    {award_lines}
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Return to board", type="primary"):
+                return_to_board()
+
+    elif not st.session_state.question_answered:
         with st.form(key=f"question_form_{selected['id']}", clear_on_submit=True):
             team_column, _ = st.columns([1, 4])
             with team_column:
                 team = st.selectbox("Answering team", st.session_state.teams)
 
-            answer = st.radio(
-                "Choose your answer:",
-                question["options"],
-                index=None,
-            )
+            answer = answer_input(question, "Choose your answer:")
             submitted = st.form_submit_button("Submit answer", type="primary")
 
         if submitted:
@@ -599,10 +721,9 @@ elif st.session_state.page == "question":
                 st.subheader("STEAL")
                 with st.form(key=f"steal_form_{selected['id']}", clear_on_submit=True):
                     steal_team = st.selectbox("Stealing team", eligible_teams)
-                    steal_answer = st.radio(
+                    steal_answer = answer_input(
+                        question,
                         "Choose a steal answer:",
-                        question["options"],
-                        index=None,
                         key=f"steal_answer_{selected['id']}",
                     )
                     steal_submitted = st.form_submit_button(
@@ -700,10 +821,9 @@ elif st.session_state.page == "question":
                         st.subheader("STEAL AGAIN")
                         with st.form(key=f"steal_retry_form_{selected['id']}", clear_on_submit=True):
                             retry_team = st.selectbox("Stealing team", retry_teams)
-                            retry_answer = st.radio(
+                            retry_answer = answer_input(
+                                question,
                                 "Choose a retry steal answer:",
-                                question["options"],
-                                index=None,
                                 key=f"steal_retry_answer_{selected['id']}",
                             )
                             retry_submitted = st.form_submit_button(
@@ -762,15 +882,7 @@ elif st.session_state.page == "question":
                         )
 
         if st.button("Return to board", type="primary"):
-            st.session_state.selected_question = None
-            st.session_state.question_answered = False
-            st.session_state.original_answering_team = None
-            st.session_state.steal_attempted = False
-            st.session_state.steal_correct = False
-            st.session_state.stealing_team = None
-            st.session_state.steal_attempted_teams = []
-            st.session_state.page = "board"
-            st.rerun()
+            return_to_board()
 
 #Scoreboard Section
 
