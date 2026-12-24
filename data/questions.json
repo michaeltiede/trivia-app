@@ -1,9 +1,9 @@
 [
   {
     "category": "2026 Wrapped",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "Which planet is known as the Red Planet?",
+    "options": ["Venus", "Mars", "TEMP WRONG"],
+    "answer": "Mars"
   },
   {
     "category": "2026 Wrapped",

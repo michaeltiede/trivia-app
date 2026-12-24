@@ -44,6 +44,16 @@ if "question_answered" not in st.session_state:
     st.session_state.question_answered = False
 if "last_answer_correct" not in st.session_state:
     st.session_state.last_answer_correct = False
+if "original_answering_team" not in st.session_state:
+    st.session_state.original_answering_team = None
+if "steal_attempted" not in st.session_state:
+    st.session_state.steal_attempted = False
+if "steal_correct" not in st.session_state:
+    st.session_state.steal_correct = False
+if "stealing_team" not in st.session_state:
+    st.session_state.stealing_team = None
+if "steal_attempted_teams" not in st.session_state:
+    st.session_state.steal_attempted_teams = []
 if "score_history" not in st.session_state:
     st.session_state.score_history = [
         {"Round": 0, **st.session_state.scores}
@@ -55,6 +65,11 @@ if st.query_params.get("reset_board") == "1":
     st.session_state.selected_question = None
     st.session_state.question_answered = False
     st.session_state.last_answer_correct = False
+    st.session_state.original_answering_team = None
+    st.session_state.steal_attempted = False
+    st.session_state.steal_correct = False
+    st.session_state.stealing_team = None
+    st.session_state.steal_attempted_teams = []
     st.query_params.clear()
     st.rerun()
 
@@ -501,6 +516,11 @@ elif st.session_state.page == "question":
                 st.warning("Choose an answer before submitting.")
             else:
                 st.session_state.last_answer_correct = is_correct(question, answer)
+                st.session_state.original_answering_team = team
+                st.session_state.steal_attempted = False
+                st.session_state.steal_correct = False
+                st.session_state.stealing_team = None
+                st.session_state.steal_attempted_teams = []
                 st.session_state.used.add(selected["id"])
                 st.session_state.winner_by_clue[selected["id"]] = team
                 if st.session_state.last_answer_correct:
@@ -553,7 +573,7 @@ elif st.session_state.page == "question":
                     border-radius: 10px;
                     box-shadow: 0 10px 24px rgba(228, 77, 77, 0.35);
                     color: white;
-                    font-size: 24px;
+                    font-size: 28px;
                     font-weight: 900;
                     letter-spacing: 0;
                     margin: 18px 0;
@@ -561,29 +581,192 @@ elif st.session_state.page == "question":
                     text-align: center;
                 ">
                     INCORRECT
-                    <div style="font-size: 20px; font-weight: 700; margin-top: 10px;">
-                        The correct answer is:
-                    </div>
-                    <div style="
-                        display: inline-block;
-                        margin-top: 8px;
-                        padding: 10px 18px;
-                        background: #FFF1F2;
-                        color: #8B1E1E;
-                        border: 3px solid #FFB4B4;
-                        border-radius: 6px;
-                        box-shadow: 0 6px 16px rgba(255, 180, 180, 0.35);
-                        font-size: 30px;
-                        font-weight: 900;
-                    ">{escape(question['answer'])}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
+            eligible_teams = [
+                team_name
+                for team_name in st.session_state.teams
+                if team_name != st.session_state.original_answering_team
+                and team_name not in st.session_state.steal_attempted_teams
+            ]
+
+            if eligible_teams and not st.session_state.steal_attempted:
+                st.subheader("STEAL")
+                with st.form(key=f"steal_form_{selected['id']}", clear_on_submit=True):
+                    steal_team = st.selectbox("Stealing team", eligible_teams)
+                    steal_answer = st.radio(
+                        "Choose a steal answer:",
+                        question["options"],
+                        index=None,
+                        key=f"steal_answer_{selected['id']}",
+                    )
+                    steal_submitted = st.form_submit_button(
+                        "Submit steal",
+                        type="primary",
+                    )
+
+                if steal_submitted:
+                    if steal_answer is None:
+                        st.warning("Choose an answer before submitting the steal.")
+                    else:
+                        st.session_state.steal_attempted = True
+                        st.session_state.stealing_team = steal_team
+                        if steal_team not in st.session_state.steal_attempted_teams:
+                            st.session_state.steal_attempted_teams.append(steal_team)
+                        st.session_state.steal_correct = is_correct(question, steal_answer)
+                        if st.session_state.steal_correct:
+                            st.session_state.scores[steal_team] += selected["value"]
+                            st.session_state.winner_by_clue[selected["id"]] = steal_team
+                        else:
+                            st.session_state.winner_by_clue.pop(selected["id"], None)
+                        st.rerun()
+
+            elif st.session_state.steal_attempted:
+                if st.session_state.steal_correct:
+                    st.markdown(
+                        f"""
+                        <div style="
+                            background: linear-gradient(135deg, #0B7A3E 0%, #20C997 100%);
+                            border: 3px solid #8FFFC1;
+                            border-radius: 10px;
+                            box-shadow: 0 10px 24px rgba(32, 201, 151, 0.35);
+                            color: white;
+                            font-size: 28px;
+                            font-weight: 900;
+                            letter-spacing: 0;
+                            margin: 18px 0;
+                            padding: 22px;
+                            text-align: center;
+                        ">
+                            Correct! Points are stolen. +${selected['value']}<br>
+                            <span style="font-size: 20px; font-weight: 700;">
+                                Stolen by {escape(st.session_state.stealing_team)}
+                            </span>
+                            <div style="font-size: 20px; font-weight: 700; margin-top: 10px;">
+                                The correct answer is:
+                            </div>
+                            <div style="
+                                display: inline-block;
+                                margin-top: 8px;
+                                padding: 10px 18px;
+                                background: #E9FFF3;
+                                color: #0B5D32;
+                                border: 3px solid #8FFFC1;
+                                border-radius: 6px;
+                                box-shadow: 0 6px 16px rgba(143, 255, 193, 0.35);
+                                font-size: 30px;
+                                font-weight: 900;
+                            ">{escape(question['answer'])}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    retry_teams = [
+                        team_name
+                        for team_name in eligible_teams
+                        if team_name != st.session_state.stealing_team
+                        and team_name not in st.session_state.steal_attempted_teams
+                    ]
+                    if retry_teams:
+                        st.markdown(
+                            f"""
+                            <div style="
+                                background: linear-gradient(135deg, #8B1E1E 0%, #E44D4D 100%);
+                                border: 3px solid #FF9A9A;
+                                border-radius: 10px;
+                                box-shadow: 0 10px 24px rgba(228, 77, 77, 0.35);
+                                color: white;
+                                font-size: 28px;
+                                font-weight: 900;
+                                letter-spacing: 0;
+                                margin: 18px 0;
+                                padding: 22px;
+                                text-align: center;
+                            ">
+                                INCORRECT<br>
+                                <span style="font-size: 20px; font-weight: 700;">
+                                    {escape(st.session_state.stealing_team)} did not steal the points.
+                                </span>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                        st.subheader("STEAL AGAIN")
+                        with st.form(key=f"steal_retry_form_{selected['id']}", clear_on_submit=True):
+                            retry_team = st.selectbox("Stealing team", retry_teams)
+                            retry_answer = st.radio(
+                                "Choose a retry steal answer:",
+                                question["options"],
+                                index=None,
+                                key=f"steal_retry_answer_{selected['id']}",
+                            )
+                            retry_submitted = st.form_submit_button(
+                                "Submit steal retry",
+                                type="primary",
+                            )
+
+                        if retry_submitted:
+                            if retry_answer is None:
+                                st.warning("Choose an answer before submitting the steal retry.")
+                            else:
+                                st.session_state.steal_attempted = True
+                                st.session_state.stealing_team = retry_team
+                                st.session_state.steal_attempted_teams.append(retry_team)
+                                st.session_state.steal_correct = is_correct(question, retry_answer)
+                                if st.session_state.steal_correct:
+                                    st.session_state.scores[retry_team] += selected["value"]
+                                    st.session_state.winner_by_clue[selected["id"]] = retry_team
+                                st.rerun()
+
+                    elif not st.session_state.steal_correct:
+                        st.markdown(
+                            f"""
+                            <div style="
+                                background: linear-gradient(135deg, #8B1E1E 0%, #E44D4D 100%);
+                                border: 3px solid #FF9A9A;
+                                border-radius: 10px;
+                                box-shadow: 0 10px 24px rgba(228, 77, 77, 0.35);
+                                color: white;
+                                font-size: 24px;
+                                font-weight: 900;
+                                letter-spacing: 0;
+                                margin: 18px 0;
+                                padding: 22px;
+                                text-align: center;
+                            ">
+                                INCORRECT
+                                <div style="font-size: 20px; font-weight: 700; margin-top: 10px;">
+                                    The correct answer is:
+                                </div>
+                                <div style="
+                                    display: inline-block;
+                                    margin-top: 8px;
+                                    padding: 10px 18px;
+                                    background: #FFF1F2;
+                                    color: #8B1E1E;
+                                    border: 3px solid #FFB4B4;
+                                    border-radius: 6px;
+                                    box-shadow: 0 6px 16px rgba(255, 180, 180, 0.35);
+                                    font-size: 30px;
+                                    font-weight: 900;
+                                ">{escape(question['answer'])}</div>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+
         if st.button("Return to board", type="primary"):
             st.session_state.selected_question = None
             st.session_state.question_answered = False
+            st.session_state.original_answering_team = None
+            st.session_state.steal_attempted = False
+            st.session_state.steal_correct = False
+            st.session_state.stealing_team = None
+            st.session_state.steal_attempted_teams = []
             st.session_state.page = "board"
             st.rerun()
 
@@ -748,5 +931,10 @@ elif st.session_state.page == "settings":
         st.session_state.used = set()
         st.session_state.selected_question = None
         st.session_state.question_answered = False
+        st.session_state.original_answering_team = None
+        st.session_state.steal_attempted = False
+        st.session_state.steal_correct = False
+        st.session_state.stealing_team = None
+        st.session_state.steal_attempted_teams = []
         st.session_state.page = "board"
         st.rerun()
