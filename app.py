@@ -3,7 +3,7 @@ from collections import defaultdict
 import streamlit as st
 from html import escape
 
-from utils.game_logic import is_correct, load_questions
+from utils.game_logic import DATA_DIR, is_correct, load_questions
 
 
 st.set_page_config(page_title="Jeopardy", layout="wide")
@@ -430,10 +430,13 @@ if st.session_state.page == "board":
                 question_id = f"{category}_{index}"
                 value = (index + 1) * 200
                 was_used = question_id in st.session_state.used
+                # Streamlit adds a "st-key-<key>" CSS class to the button's container,
+                # so this key must stay CSS-safe (no spaces) for the winner border below.
+                button_key = f"clue_{category_index}_{index}"
 
                 if st.button(
                     "—" if was_used else f"${value}",
-                    key=f"clue_{question_id}",
+                    key=button_key,
                     use_container_width=True,
                     disabled=was_used,
                 ):
@@ -447,17 +450,12 @@ if st.session_state.page == "board":
                     st.session_state.page = "question"
                     st.rerun()
 
-                if was_used:
-                    winning_team = st.session_state.winner_by_clue.get(question_id)
-                    team_color = get_team_color(winning_team) if winning_team else "#FFFFFF"
-                    element_row = index + 2
+                winning_team = st.session_state.winner_by_clue.get(question_id)
+                if was_used and winning_team:
+                    team_color = get_team_color(winning_team)
                     board_border_rules.append(
                         f"""
-                        [data-testid="stHorizontalBlock"]:has(> [data-testid="column"]:nth-child(5))
-                        > [data-testid="column"]:nth-child({category_index})
-                        [data-testid="stVerticalBlock"]
-                        > [data-testid="element-container"]:nth-child({element_row})
-                        [data-testid="stButton"] button {{
+                        .st-key-{button_key} button {{
                             border: 4px solid {team_color} !important;
                             box-shadow: 0 0 14px {team_color} !important;
                             background: #0B2A68 !important;
@@ -497,6 +495,10 @@ elif st.session_state.page == "question":
 
     with st.container(border=True):
         st.subheader(question["question"])
+        if question.get("image"):
+            _, image_column, _ = st.columns([1, 2, 1])
+            with image_column:
+                st.image(str(DATA_DIR / question["image"]))
 
     if not st.session_state.question_answered:
         with st.form(key=f"question_form_{selected['id']}", clear_on_submit=True):
@@ -522,8 +524,8 @@ elif st.session_state.page == "question":
                 st.session_state.stealing_team = None
                 st.session_state.steal_attempted_teams = []
                 st.session_state.used.add(selected["id"])
-                st.session_state.winner_by_clue[selected["id"]] = team
                 if st.session_state.last_answer_correct:
+                    st.session_state.winner_by_clue[selected["id"]] = team
                     st.session_state.scores[team] += selected["value"]
                 st.session_state.question_answered = True
                 st.rerun()

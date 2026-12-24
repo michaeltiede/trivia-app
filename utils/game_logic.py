@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 
 class Question(TypedDict):
@@ -8,9 +8,11 @@ class Question(TypedDict):
     question: str
     options: list[str]
     answer: str
+    image: NotRequired[str]
 
 
-QUESTIONS_FILE = Path(__file__).resolve().parent.parent / "data" / "questions.json"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+QUESTIONS_FILE = DATA_DIR / "questions.json"
 
 
 def load_questions() -> list[Question]:
@@ -42,14 +44,22 @@ def load_questions() -> list[Question]:
                 "and an answer included in its options."
             )
 
-        validated_questions.append(
-            {
-                "category": category,
-                "question": prompt,
-                "options": options,
-                "answer": answer,
-            }
-        )
+        validated_question: Question = {
+            "category": category,
+            "question": prompt,
+            "options": options,
+            "answer": answer,
+        }
+
+        image = question.get("image")
+        if image is not None:
+            if not isinstance(image, str) or not (DATA_DIR / image).is_file():
+                raise ValueError(
+                    f"Question {index} image {image!r} was not found in {DATA_DIR}."
+                )
+            validated_question["image"] = image
+
+        validated_questions.append(validated_question)
 
     return validated_questions
 
