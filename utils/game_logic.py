@@ -1,4 +1,5 @@
 import json
+import unicodedata
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
@@ -11,6 +12,7 @@ class Question(TypedDict):
     accepted_answers: NotRequired[list[str]]
     image: NotRequired[str]
     rules: NotRequired[str]
+    mini_game: NotRequired[str]
     link: NotRequired[str]
     link_label: NotRequired[str]
     manual_points: NotRequired[bool]
@@ -18,6 +20,7 @@ class Question(TypedDict):
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
+MINI_GAMES = {"guess_the_state", "guess_the_country"}
 
 
 def load_questions() -> list[Question]:
@@ -36,8 +39,14 @@ def load_questions() -> list[Question]:
         prompt = question.get("question")
         options = question.get("options")
         manual_points = question.get("manual_points", False)
-        # Manually scored questions (e.g. an outside game) don't need an answer.
-        answer = question.get("answer", "" if manual_points is True else None)
+        mini_game = question.get("mini_game")
+        if mini_game is not None and mini_game not in MINI_GAMES:
+            raise ValueError(
+                f"Question {index} mini_game must be one of: {', '.join(sorted(MINI_GAMES))}."
+            )
+        # Manually scored questions and mini games (answer picked at random) don't need an answer.
+        answer_optional = manual_points is True or mini_game is not None
+        answer = question.get("answer", "" if answer_optional else None)
         accepted_answers = question.get("accepted_answers", [])
         if (
             not isinstance(category, str)
@@ -72,6 +81,8 @@ def load_questions() -> list[Question]:
             validated_question["accepted_answers"] = accepted_answers
         if manual_points:
             validated_question["manual_points"] = True
+        if mini_game is not None:
+            validated_question["mini_game"] = mini_game
 
         rules = question.get("rules")
         if rules is not None:
@@ -107,7 +118,9 @@ def load_questions() -> list[Question]:
 
 
 def _normalize(text: str) -> str:
-    return "".join(character for character in text.casefold() if character.isalnum())
+    # Drop accents too, so "Côte d'Ivoire" matches "Cote d'Ivoire".
+    without_accents = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return "".join(character for character in without_accents.casefold() if character.isalnum())
 
 
 def is_correct(question: Question, selected_answer: str) -> bool:

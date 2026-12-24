@@ -68,9 +68,9 @@
   },
   {
     "category": "Where in the World is Santa?",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "Santa dropped a present here! Which state is it in?",
+    "rules": "Type the name of the state (or its two-letter abbreviation).",
+    "mini_game": "guess_the_state"
   },
   {
     "category": "Where in the World is Santa?",
@@ -80,9 +80,9 @@
   },
   {
     "category": "Where in the World is Santa?",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "Santa's sleigh dropped a present here! Which country is it in?",
+    "rules": "Type the name of the country.",
+    "mini_game": "guess_the_country"
   },
   {
     "category": "Where in the World is Santa?",

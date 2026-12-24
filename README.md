@@ -52,3 +52,15 @@ For an outside game (like WorldGuessr), add a `link` to show a button that opens
   "manual_points": true
 }
 ```
+
+For a "guess the state" mini game, set `mini_game` to `"guess_the_state"`. The clue shows an outline of the US with a random dot. Teams type the state (full name or two-letter abbreviation). State lines appear, with the right state highlighted, once the clue is over:
+
+```json
+{
+  "category": "Where in the World is Santa?",
+  "question": "Santa dropped a present here! Which state is it in?",
+  "mini_game": "guess_the_state"
+}
+```
+
+Use `"guess_the_country"` instead for a globe with a random dot in a random country. Common names count (for example "USA", "UK", "DRC"). Once the clue is over, the map zooms in, country borders appear, and the right country is highlighted.

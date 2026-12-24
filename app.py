@@ -1,9 +1,12 @@
 from collections import defaultdict
 
+import plotly.graph_objects as go
 import streamlit as st
 from html import escape
 
 from utils.game_logic import DATA_DIR, is_correct, load_questions
+from utils.us_states import random_state_point
+from utils.world_countries import random_country_point
 
 
 st.set_page_config(page_title="Jeopardy", layout="wide")
@@ -45,6 +48,92 @@ def answer_input(question, label: str, key: str | None = None) -> str | None:
     return typed_answer.strip() or None
 
 
+MAP_GAMES = {
+    # mini_game: (random point picker, Plotly location mode for highlighting the answer)
+    "guess_the_state": (random_state_point, "USA-states"),
+    "guess_the_country": (random_country_point, "ISO-3"),
+}
+
+
+def show_map_game(spot: dict, mini_game: str, reveal: bool) -> None:
+    """Map with a dot and no borders; when revealed, show borders and highlight the answer."""
+    figure = go.Figure()
+    if reveal:
+        figure.add_trace(
+            go.Choropleth(
+                locationmode=MAP_GAMES[mini_game][1],
+                locations=[spot["code"]],
+                z=[1],
+                colorscale=[[0, "#FFD84D"], [1, "#FFD84D"]],
+                showscale=False,
+                marker_line_color="#FFFFFF",
+                hoverinfo="skip",
+            )
+        )
+    figure.add_trace(
+        go.Scattergeo(
+            lon=[spot["lon"]],
+            lat=[spot["lat"]],
+            mode="markers",
+            marker={
+                "size": 12 if reveal else 18,
+                "color": "#FF2D2D",
+                "line": {"width": 2 if reveal else 3, "color": "#FFFFFF"},
+            },
+            hoverinfo="skip",
+        )
+    )
+    figure.update_geos(
+        bgcolor="rgba(0,0,0,0)",
+        showland=True,
+        landcolor="#2457B8",
+        showlakes=False,
+        showcoastlines=True,
+        coastlinecolor="#FFFFFF",
+        showframe=False,
+    )
+    if mini_game == "guess_the_state":
+        # US outline only; state lines are the "subunits" and appear on reveal.
+        figure.update_geos(
+            scope="usa",
+            showcountries=True,
+            countrycolor="#FFFFFF",
+            showsubunits=reveal,
+            subunitcolor="#FFFFFF",
+            subunitwidth=1,
+        )
+    else:
+        figure.update_geos(
+            showocean=True,
+            oceancolor="#071B52",
+            showcountries=reveal,
+            countrycolor="#FFFFFF",
+            countrywidth=1,
+        )
+        if reveal:
+            # Zoom in on a flat map around the dot so even small countries are easy to see.
+            # 60° wide x 34° tall matches the chart's shape, so it fills the full width.
+            figure.update_geos(
+                projection_type="equirectangular",
+                lonaxis_range=[spot["lon"] - 30, spot["lon"] + 30],
+                lataxis_range=[max(spot["lat"] - 17, -85), min(spot["lat"] + 17, 85)],
+            )
+        else:
+            # A globe turned so the dot faces the viewer, with no country borders.
+            figure.update_geos(
+                projection_type="orthographic",
+                projection_rotation={"lon": spot["lon"], "lat": spot["lat"]},
+            )
+    figure.update_layout(
+        height=460,
+        margin={"l": 0, "r": 0, "t": 0, "b": 0},
+        paper_bgcolor="rgba(0,0,0,0)",
+        showlegend=False,
+    )
+    # A static image: no zooming or hover tooltips that could give away the answer.
+    st.plotly_chart(figure, config={"staticPlot": True}, theme=None)
+
+
 def return_to_board() -> None:
     st.session_state.selected_question = None
     st.session_state.question_answered = False
@@ -79,10 +168,14 @@ if "score_history" not in st.session_state:
     st.session_state.score_history = [
         {"Round": 0, **st.session_state.scores}
     ]
+if "map_game_points" not in st.session_state:
+    # Random dot for each map mini game clue, kept so it doesn't move on reruns.
+    st.session_state.map_game_points = {}
 
 if st.query_params.get("reset_board") == "1":
     st.session_state.used = set()
     st.session_state.winner_by_clue = {}
+    st.session_state.map_game_points = {}
     st.session_state.selected_question = None
     st.session_state.question_answered = False
     st.session_state.last_answer_correct = False
@@ -518,6 +611,20 @@ elif st.session_state.page == "question":
 
     question = questions_by_category[selected["category"]][selected["index"]]
 
+    map_spot = None
+    mini_game = question.get("mini_game")
+    if mini_game in MAP_GAMES:
+        if selected["id"] not in st.session_state.map_game_points:
+            pick_random_point = MAP_GAMES[mini_game][0]
+            st.session_state.map_game_points[selected["id"]] = pick_random_point()
+        map_spot = st.session_state.map_game_points[selected["id"]]
+        # The answer is wherever the random dot landed (name, abbreviation, or another accepted name).
+        question = {
+            **question,
+            "answer": map_spot["name"],
+            "accepted_answers": map_spot["aliases"],
+        }
+
     question_header, question_value = st.columns([4, 1])
     with question_header:
         st.caption(selected["category"])
@@ -534,6 +641,20 @@ elif st.session_state.page == "question":
             _, image_column, _ = st.columns([1, 2, 1])
             with image_column:
                 st.image(str(DATA_DIR / question["image"]))
+        if map_spot:
+            remaining_steal_teams = [
+                team_name
+                for team_name in st.session_state.teams
+                if team_name != st.session_state.original_answering_team
+                and team_name not in st.session_state.steal_attempted_teams
+            ]
+            # Only show borders once the clue is over, so stealing teams don't get a free hint.
+            clue_resolved = st.session_state.question_answered and (
+                st.session_state.last_answer_correct
+                or st.session_state.steal_correct
+                or not remaining_steal_teams
+            )
+            show_map_game(map_spot, mini_game, reveal=clue_resolved)
 
     if question.get("rules"):
         st.markdown(
@@ -1039,6 +1160,7 @@ elif st.session_state.page == "settings":
 
     if st.button("Reset game"):
         st.session_state.winner_by_clue = {}
+        st.session_state.map_game_points = {}
         st.session_state.scores = {
             team: 0 for team in st.session_state.teams
         }
