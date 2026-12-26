@@ -48,6 +48,8 @@ def answer_input(question, label: str, key: str | None = None) -> str | None:
     return typed_answer.strip() or None
 
 
+DEFAULT_MYSTERY_TEASER = "MYSTERY CHALLENGE! Pick a player from your team, then pick a team to challenge."
+
 MAP_GAMES = {
     # mini_game: (random point picker, Plotly location mode for highlighting the answer)
     "guess_the_state": (random_state_point, "USA-states"),
@@ -283,6 +285,96 @@ def render_list_game(question, selected) -> None:
             return_to_board()
 
 
+def render_challenge_game(question, selected) -> None:
+    """Head-to-head challenge between two teams; the host clicks who won.
+
+    With "mystery": true, the teams are picked first and the challenge stays hidden
+    until the host clicks REVEAL CHALLENGE."""
+    clue_id = selected["id"]
+    state = st.session_state.challenge_results.get(clue_id)
+
+    def winner_buttons(challenger: str, opponent: str) -> None:
+        st.subheader("WHO WON?")
+        winner_columns = st.columns(3)
+        outcomes = [(challenger, f"{challenger} WINS"), (opponent, f"{opponent} WINS"), (None, "NO WINNER")]
+        for column, (team, label) in zip(winner_columns, outcomes):
+            with column:
+                if st.button(label, key=f"challenge_{clue_id}_{label}", use_container_width=True):
+                    if team is not None:
+                        st.session_state.scores[team] += selected["value"]
+                        st.session_state.winner_by_clue[clue_id] = team
+                    st.session_state.used.add(clue_id)
+                    st.session_state.challenge_results[clue_id] = {
+                        "teams": [challenger, opponent],
+                        "winner": team,
+                        "done": True,
+                    }
+                    st.rerun()
+
+    if state is None:
+        teams = st.session_state.teams
+        challenger_column, opponent_column = st.columns(2)
+        with challenger_column:
+            challenger = st.selectbox("Challenging team", teams, key=f"challenger_{clue_id}")
+        with opponent_column:
+            opponent = st.selectbox(
+                "Challenged team",
+                [team for team in teams if team != challenger],
+                key=f"opponent_{clue_id}",
+            )
+
+        if question.get("mystery"):
+            if st.button("REVEAL CHALLENGE", type="primary", use_container_width=True):
+                st.session_state.challenge_results[clue_id] = {
+                    "teams": [challenger, opponent],
+                    "winner": None,
+                    "done": False,
+                }
+                st.rerun()
+        else:
+            winner_buttons(challenger, opponent)
+    elif not state["done"]:
+        challenger, opponent = state["teams"]
+        st.markdown(
+            f'<div style="text-align:center; font-size:30px; font-weight:900; margin:8px 0;">'
+            f'<span style="color:{get_team_color(challenger)};">{escape(challenger)}</span>'
+            f' <span style="color:#FFD84D;">vs</span> '
+            f'<span style="color:{get_team_color(opponent)};">{escape(opponent)}</span></div>',
+            unsafe_allow_html=True,
+        )
+        winner_buttons(challenger, opponent)
+    else:
+        winner = state["winner"]
+        if winner:
+            headline = f"{escape(winner)} WINS! +${selected['value']}"
+            background, border = "linear-gradient(135deg, #0B7A3E 0%, #20C997 100%)", "#8FFFC1"
+        else:
+            headline = "NO WINNER"
+            background, border = "linear-gradient(135deg, #8B1E1E 0%, #E44D4D 100%)", "#FF9A9A"
+        matchup = " vs ".join(escape(team) for team in state["teams"])
+        st.markdown(
+            f"""
+            <div style="
+                background: {background};
+                border: 3px solid {border};
+                border-radius: 10px;
+                color: white;
+                font-size: 30px;
+                font-weight: 900;
+                margin: 18px 0;
+                padding: 22px;
+                text-align: center;
+            ">
+                {headline}
+                <div style="font-size: 20px; font-weight: 700; margin-top: 8px;">{matchup}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("Return to board", type="primary"):
+            return_to_board()
+
+
 def return_to_board() -> None:
     st.session_state.selected_question = None
     st.session_state.question_answered = False
@@ -323,12 +415,16 @@ if "map_game_points" not in st.session_state:
 if "list_games" not in st.session_state:
     # Progress for each "list the answers" clue: current team, guesses, teams that already tried.
     st.session_state.list_games = {}
+if "challenge_results" not in st.session_state:
+    # Outcome of each head-to-head challenge clue: the two teams and the winner (or None).
+    st.session_state.challenge_results = {}
 
 if st.query_params.get("reset_board") == "1":
     st.session_state.used = set()
     st.session_state.winner_by_clue = {}
     st.session_state.map_game_points = {}
     st.session_state.list_games = {}
+    st.session_state.challenge_results = {}
     st.session_state.selected_question = None
     st.session_state.question_answered = False
     st.session_state.last_answer_correct = False
@@ -803,9 +899,18 @@ elif st.session_state.page == "question":
             unsafe_allow_html=True,
         )
 
+    # Mystery clues keep the real question (and its picture and rules) hidden until revealed.
+    mystery_hidden = (
+        question.get("mystery", False)
+        and selected["id"] not in st.session_state.challenge_results
+    )
+
     with st.container(border=True):
-        st.subheader(question["question"])
-        if question.get("image"):
+        if mystery_hidden:
+            st.subheader(question.get("teaser", DEFAULT_MYSTERY_TEASER))
+        else:
+            st.subheader(question["question"])
+        if question.get("image") and not mystery_hidden:
             image_path = DATA_DIR / question["image"]
             if image_path.is_file():
                 _, image_column, _ = st.columns([1, 2, 1])
@@ -828,7 +933,7 @@ elif st.session_state.page == "question":
             )
             show_map_game(map_spot, mini_game, reveal=clue_resolved)
 
-    if question.get("rules"):
+    if question.get("rules") and not mystery_hidden:
         st.markdown(
             f"""
             <div style="
@@ -858,6 +963,9 @@ elif st.session_state.page == "question":
 
     if question.get("mini_game") == "list_answers":
         render_list_game(question, selected)
+
+    elif question.get("mini_game") == "challenge":
+        render_challenge_game(question, selected)
 
     elif question.get("manual_points"):
         if not st.session_state.question_answered:
@@ -1337,6 +1445,7 @@ elif st.session_state.page == "settings":
         st.session_state.winner_by_clue = {}
         st.session_state.map_game_points = {}
         st.session_state.list_games = {}
+        st.session_state.challenge_results = {}
         st.session_state.scores = {
             team: 0 for team in st.session_state.teams
         }

@@ -82,3 +82,16 @@ Add `answer_images` to show a picture of each answer as soon as it's named (and 
 ```json
 "answer_images": { "Benedict Cumberbatch": "cumberbatch.webp", "Tom Hiddleston": "hiddleston.webp" }
 ```
+
+For a head-to-head mini game (arm wrestling, rock-paper-scissors, and so on), set `mini_game` to `"challenge"`. The host picks the two teams, then clicks which team won. The winner gets the clue's points; there's also a **NO WINNER** button:
+
+```json
+{
+  "category": "Hold my Eggnog",
+  "question": "ARM WRESTLE! Challenge someone from another team.",
+  "mini_game": "challenge",
+  "mystery": true
+}
+```
+
+With `"mystery": true`, the clue shows only a teaser until the teams are picked and the host clicks **REVEAL CHALLENGE**. Use `teaser` to change the teaser text.

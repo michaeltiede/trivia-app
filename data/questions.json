@@ -32,9 +32,10 @@
   },
   {
     "category": "Hold my Eggnog",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "ARM WRESTLE! Challenge someone from another team.",
+    "rules": "Pick one player from another team to arm wrestle. The winner's team gets the points.",
+    "mini_game": "challenge",
+    "mystery": true
   },
   {
     "category": "Hold my Eggnog",

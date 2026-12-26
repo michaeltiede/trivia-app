@@ -13,6 +13,8 @@ class Question(TypedDict):
     image: NotRequired[str]
     rules: NotRequired[str]
     mini_game: NotRequired[str]
+    mystery: NotRequired[bool]
+    teaser: NotRequired[str]
     answers: NotRequired[list[str]]
     answer_aliases: NotRequired[dict[str, list[str]]]
     answer_images: NotRequired[dict[str, str]]
@@ -23,7 +25,7 @@ class Question(TypedDict):
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
-MINI_GAMES = {"guess_the_state", "guess_the_country", "list_answers"}
+MINI_GAMES = {"guess_the_state", "guess_the_country", "list_answers", "challenge"}
 
 
 def load_questions() -> list[Question]:
@@ -126,6 +128,17 @@ def load_questions() -> list[Question]:
             if not isinstance(rules, str):
                 raise ValueError(f"Question {index} rules must be text.")
             validated_question["rules"] = rules
+
+        mystery = question.get("mystery", False)
+        teaser = question.get("teaser")
+        if not isinstance(mystery, bool) or (teaser is not None and not isinstance(teaser, str)):
+            raise ValueError(f"Question {index} mystery must be true/false and teaser must be text.")
+        if mystery:
+            if mini_game != "challenge":
+                raise ValueError(f"Question {index} mystery only works with the challenge mini game.")
+            validated_question["mystery"] = True
+        if teaser:
+            validated_question["teaser"] = teaser
 
         link = question.get("link")
         link_label = question.get("link_label", "OPEN LINK")
