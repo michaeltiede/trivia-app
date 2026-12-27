@@ -39,21 +39,21 @@
   },
   {
     "category": "Hold my Eggnog",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "Quick math! Get 10 correct in 30 seconds.",
+    "rules": "Answer as many problems as you can. Wrong answers turn red and move to the next problem. Get 10 correct before time runs out to win; otherwise another team can steal.",
+    "mini_game": "quick_math"
   },
   {
     "category": "Hold my Eggnog",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "WHISPER DOWN THE LANE: The host whispers a phrase to the first player on your team, who whispers to the next, and so on. The last player says it out loud.",
+    "answer": "73 snowomen sold seven sleighs to 6 sleepy elves on Sunday"
   },
   {
     "category": "Hold my Eggnog",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "CHARADES! One teammate acts while the rest guess.",
+    "rules": "The actor secretly views the prompt. No talking! The team has 45 seconds to guess.",
+    "mini_game": "charades",
+    "answer": "Untangling Christmas lights while wearing oven mitts"
   },
   {
     "category": "Hold my Eggnog",
@@ -100,71 +100,129 @@
     "link_label": "OPEN WORLDGUESSR",
     "manual_points": true
   },
-  {
-    "category": "Elves' Workshop Playlist",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Elves' Workshop Playlist",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Elves' Workshop Playlist",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Elves' Workshop Playlist",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Elves' Workshop Playlist",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Yule Learn Something",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Yule Learn Something",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Yule Learn Something",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Yule Learn Something",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Yule Learn Something",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
     {
+    "category": "Elves' Workshop Playlist",
+    "question": "On Christmas Eve and Day of World War I, soldiers on the Western Front stopped fighting. Carols floated across no man's land. Name the carol.",
+    "options": ["Jingle Bells","Joy to the World", "Silent Night", "Deck the Halls"],
+    "answer": "Silent Night"
+  },
+  {
+    "category": "Elves' Workshop Playlist",
+    "question": "Who was Spotify's most streamed artist of 2026",
+    "options": ["Taylor Swift", "BTS","Drake", "Bad Bunny"],
+    "answer": "Bad Bunny"
+  },
+
+    {
+    "category": "Elves' Workshop Playlist",
+    "question": "Olivia Dean went to the same London performing arts school as which British singer, who is nominated for the 2027 Grammies?",
+    "youtube_video_id": "oIv_Y2RPQ_A",
+    "answer": "RAYE"
+  },
+  {
+    "category": "Elves' Workshop Playlist",
+    "question": "Audiences traditionally stand during one famous chorus of which piece, a custom said to have started when King George II stood up during a performance?",
+    "options": ["Handel's Messiah", "Ode to Joy", "The 1812 Overture", "The Blue Danube"],
+    "answer": "Handel's Messiah"
+  },
+  {
+    "category": "Elves' Workshop Playlist",
+    "question": "PUT IN ORDER, oldest to newest: 'All I Want for Christmas Is You,' 'Rudolph the Red-Nosed Reindeer,' 'Last Christmas,' and 'Jingle Bell Rock.'",
+    "rules": "Type all four songs in order. The exact order wins $1,000.",
+    "answer": "Rudolph (1949), Jingle Bell Rock (1957), Last Christmas (1984), All I Want for Christmas Is You (1994)",
+    "accepted_answers": [
+      "Rudolph, Jingle Bell Rock, Last Christmas, All I Want for Christmas Is You",
+      "Rudolph the Red-Nosed Reindeer, Jingle Bell Rock, Last Christmas, All I Want for Christmas Is You"
+    ]
+  },
+  {
+    "category": "Yule Learn Something",
+    "question": "Name the 9 planets (including Pluto) in order from the Sun.",
+    "answer": "Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto"
+  },
+  {
+    "category": "Yule Learn Something",
+    "question": "What is the medical term for a growling stomach, or the sounds of hunger?",
+    "options": ["Borborygmi", "Gastrophonia","Singultus","Abdominal clangorium"],
+    "answer": "Borborygmi"
+  },
+  {
+    "category": "Yule Learn Something",
+    "question": "2026 marked 250 years of American independence. 12 of the 13 colonies voted yes to independence. Which colony abstained?",
+    "options": ["New Hampshire", "New York", "Delaware", "Virginia"],
+    "answer": "New York"
+  },
+  {
+    "category": "Yule Learn Something",
+    "question": "In April of 2026, NASA launched the first crewed mission to the moon since the Apollo program in 1972. The mission was named after Apollo's twin sister. What was her name?",
+    "options": ["Athena", "Artemis", "Aphrodite", "Persephone"],
+    "answer": "Artemis"
+  },
+  {
+    "category": "Yule Learn Something",
+    "question": "Which leader resigned on December 25, 1991, as the USSR dissolved?",
+    "options": ["Boris Yeltsin", "Mikhail Gorbachev", "Nikita Khrushchev", "Vladimir Putin"],
+    "answer": "Mikhail Gorbachev"
+  },
+  {
     "category": "Mrs. Claus is Drunk",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "VOICEMAIL DECODE: 'Pleez tell thuh el-vz thuh sleigh iz nawt uh haht tub. Hoo gawt mah sli-puhz?'",
+    "answer": "Please tell the elves the sleigh is not a hot tub. Who's got my slippers?"
+  },
+  {
+    "category": "Mrs. Claus is Drunk",
+    "question": "According to 'hottest.headsofstate.com', the pictures below are the 10 sexiest presidents in US History. Name 5 of the 10.",
+    "rules": "Name any 5 correctly to win. The portraits are in ranked order, with each president's years in office below.",
+    "mini_game": "list_answers",
+    "required_answer_count": 5,
+    "answers": [
+      "Franklin Pierce",
+      "James K. Polk",
+      "John F. Kennedy",
+      "Theodore Roosevelt",
+      "Ulysses S. Grant",
+      "Barack Obama",
+      "James A. Garfield",
+      "George W. Bush",
+      "Franklin D. Roosevelt",
+      "Thomas Jefferson"
+    ],
+    "answer_aliases": {
+      "Franklin Pierce": ["Pierce"],
+      "James K. Polk": ["James Polk", "Polk"],
+      "John F. Kennedy": ["JFK", "John Kennedy"],
+      "Theodore Roosevelt": ["Teddy Roosevelt", "Teddy"],
+      "Ulysses S. Grant": ["Ulysses Grant", "Grant"],
+      "Barack Obama": ["Obama"],
+      "James A. Garfield": ["James Garfield", "Garfield"],
+      "George W. Bush": ["George Bush", "Bush"],
+      "Franklin D. Roosevelt": ["FDR", "Franklin Roosevelt"],
+      "Thomas Jefferson": ["Jefferson"]
+    },
+    "answer_images": {
+      "Franklin Pierce": "franklin-pierce.jpg",
+      "James K. Polk": "james-k-polk.jpg",
+      "John F. Kennedy": "john-f-kennedy.jpg",
+      "Theodore Roosevelt": "theodore-roosevelt.jpg",
+      "Ulysses S. Grant": "ulysses-s-grant.jpg",
+      "Barack Obama": "barack-obama.jpg",
+      "James A. Garfield": "james-a-garfield.jpg",
+      "George W. Bush": "george-w-bush.jpg",
+      "Franklin D. Roosevelt": "franklin-d-roosevelt.jpg",
+      "Thomas Jefferson": "thomas-jefferson.jpg"
+    },
+    "answer_image_captions": [
+      "1853-1857",
+      "1845-1849",
+      "1961-1963",
+      "1901-1909",
+      "1869-1877",
+      "2009-2017",
+      "1881",
+      "2001-2009",
+      "1933-1945",
+      "1801-1809"
+    ]
   },
   {
     "category": "Mrs. Claus is Drunk",
@@ -181,12 +239,6 @@
       "Benedict Cumberbatch": "cumberbatch.webp",
       "Tom Hiddleston": "hiddleston.webp"
     }
-  },
-  {
-    "category": "Mrs. Claus is Drunk",
-    "question": "",
-    "options": [""],
-    "answer": ""
   },
   {
     "category": "Mrs. Claus is Drunk",

@@ -1,10 +1,19 @@
 from collections import defaultdict
+from math import ceil
+from time import monotonic
 
 import plotly.graph_objects as go
 import streamlit as st
 from html import escape
 
-from utils.game_logic import DATA_DIR, is_correct, load_questions, match_list_answer
+from utils.game_logic import (
+    DATA_DIR,
+    is_correct,
+    list_game_is_complete,
+    load_questions,
+    match_list_answer,
+    random_math_problem,
+)
 from utils.us_states import random_state_point
 from utils.world_countries import random_country_point
 
@@ -155,6 +164,25 @@ def show_answer_images(question, names: list[str]) -> None:
                 st.warning(f"Picture not found: data\\{path.name}")
 
 
+def show_ranked_answer_images(question) -> None:
+    """Show every answer image in answer order without revealing its name."""
+    answers = question["answers"]
+    captions = question["answer_image_captions"]
+    image_files = question["answer_images"]
+
+    for row_start in range(0, len(answers), 5):
+        row_answers = answers[row_start:row_start + 5]
+        columns = st.columns(len(row_answers))
+        for offset, (column, answer) in enumerate(zip(columns, row_answers)):
+            image_path = DATA_DIR / image_files[answer]
+            with column:
+                if image_path.is_file():
+                    caption = f"#{row_start + offset + 1} - {captions[row_start + offset]}"
+                    st.image(str(image_path), caption=caption, width=160)
+                else:
+                    st.warning(f"Picture not found: data\\{image_path.name}")
+
+
 def render_list_game(question, selected) -> None:
     """A team types answers one at a time until they've named them all or get one wrong."""
     clue_id = selected["id"]
@@ -162,10 +190,14 @@ def render_list_game(question, selected) -> None:
         clue_id, {"team": None, "guesses": [], "attempted": [], "result": None}
     )
     answers = question["answers"]
+    required_answer_count = question.get("required_answer_count", len(answers))
     found = [guess["match"] for guess in game["guesses"] if guess["match"] and not guess["duplicate"]]
     last_guess_wrong = bool(game["guesses"]) and game["guesses"][-1]["match"] is None
 
     if game["result"] is None:
+        if question.get("answer_image_captions"):
+            show_ranked_answer_images(question)
+
         available_teams = [team for team in st.session_state.teams if team not in game["attempted"]]
         if game["attempted"]:
             st.subheader("STEAL")
@@ -207,13 +239,14 @@ def render_list_game(question, selected) -> None:
                 margin: 10px 0;
                 padding: 14px 18px;
             ">
-                <div style="color:#FFD84D; margin-bottom:6px;">FOUND {len(found)} OF {len(answers)}</div>
+                <div style="color:#FFD84D; margin-bottom:6px;">FOUND {len(found)} OF {required_answer_count}</div>
                 {"".join(guess_lines)}
             </div>
             """,
             unsafe_allow_html=True,
         )
-        show_answer_images(question, found)
+        if not question.get("answer_image_captions"):
+            show_answer_images(question, found)
 
         if not last_guess_wrong:
             with st.form(key=f"list_form_{clue_id}", clear_on_submit=True):
@@ -226,7 +259,11 @@ def render_list_game(question, selected) -> None:
                 game["guesses"].append(
                     {"text": typed_answer.strip(), "match": match, "duplicate": match in found}
                 )
-                if match and match not in found and len(found) + 1 == len(answers):
+                if (
+                    match
+                    and match not in found
+                    and list_game_is_complete(question, [*found, match])
+                ):
                     game["result"] = "won"
                     st.session_state.scores[picked_team] += selected["value"]
                     st.session_state.winner_by_clue[clue_id] = picked_team
@@ -250,10 +287,19 @@ def render_list_game(question, selected) -> None:
     else:
         all_label = "both" if len(answers) == 2 else f"all {len(answers)}"
         if game["result"] == "won":
-            headline = f"{escape(game['team'])} named {all_label}! +${selected['value']}"
+            if required_answer_count < len(answers):
+                headline = (
+                    f"{escape(game['team'])} named {required_answer_count} of "
+                    f"{len(answers)}! +${selected['value']}"
+                )
+            else:
+                headline = f"{escape(game['team'])} named {all_label}! +${selected['value']}"
             background, border = "linear-gradient(135deg, #0B7A3E 0%, #20C997 100%)", "#8FFFC1"
         else:
-            headline = f"No team named {all_label}"
+            if required_answer_count < len(answers):
+                headline = f"No team named {required_answer_count} of {len(answers)}"
+            else:
+                headline = f"No team named {all_label}"
             background, border = "linear-gradient(135deg, #8B1E1E 0%, #E44D4D 100%)", "#FF9A9A"
         answer_chips = "".join(
             f'<span style="display:inline-block; margin:4px; padding:6px 12px; background:#FFFFFF; '
@@ -281,6 +327,145 @@ def render_list_game(question, selected) -> None:
             unsafe_allow_html=True,
         )
         show_answer_images(question, answers)
+        if st.button("Return to board", type="primary"):
+            return_to_board()
+
+
+@st.fragment(run_every=1)
+def show_math_timer(clue_id: str) -> None:
+    game = st.session_state.math_games[clue_id]
+    remaining = game["deadline"] - monotonic()
+    if remaining <= 0:
+        game["attempted"].append(game["team"])
+        game["status"] = "timeout"
+        st.rerun()
+    st.metric("Time remaining", f"{ceil(remaining)} seconds")
+
+
+def render_quick_math(selected) -> None:
+    clue_id = selected["id"]
+    game = st.session_state.math_games.setdefault(
+        clue_id,
+        {"status": "ready", "team": None, "attempted": [], "correct": 0, "history": []},
+    )
+    if game["status"] in ("ready", "timeout"):
+        if game["status"] == "timeout":
+            st.error(f"Time's up! {game['team']} got {game['correct']} correct.")
+        available_teams = [team for team in st.session_state.teams if team not in game["attempted"]]
+        if available_teams:
+            team = st.selectbox(
+                "Stealing team" if game["attempted"] else "Answering team",
+                available_teams,
+                key=f"math_team_{clue_id}_{len(game['attempted'])}",
+            )
+            if st.button("Start 30 seconds", type="primary"):
+                game.update(
+                    status="running",
+                    team=team,
+                    correct=0,
+                    history=[],
+                    problem=random_math_problem(),
+                    deadline=monotonic() + 30,
+                )
+                st.rerun()
+        else:
+            game["status"] = "none"
+            st.session_state.used.add(clue_id)
+            st.rerun()
+    elif game["status"] == "running":
+        show_math_timer(clue_id)
+        st.subheader(f"{game['team']}: {game['correct']} of 10 correct")
+        problem, answer = game["problem"]
+        st.subheader(f"{problem} = ?")
+        with st.form(key=f"math_form_{clue_id}", clear_on_submit=True):
+            typed_answer = st.text_input("Your answer", key=f"math_answer_{clue_id}")
+            submitted = st.form_submit_button("Submit", type="primary")
+        if submitted:
+            if monotonic() >= game["deadline"]:
+                game["attempted"].append(game["team"])
+                game["status"] = "timeout"
+                st.rerun()
+            try:
+                guess = int(typed_answer.strip())
+            except ValueError:
+                st.warning("Enter a whole number.")
+            else:
+                correct = guess == answer
+                game["history"].append((problem, guess, correct))
+                if correct:
+                    game["correct"] += 1
+                if game["correct"] == 10:
+                    game["status"] = "won"
+                    st.session_state.scores[game["team"]] += selected["value"]
+                    st.session_state.winner_by_clue[clue_id] = game["team"]
+                    st.session_state.used.add(clue_id)
+                else:
+                    game["problem"] = random_math_problem()
+                st.rerun()
+        for previous_problem, guess, correct in reversed(game["history"]):
+            result = "green" if correct else "red"
+            label = "Correct" if correct else "Wrong"
+            st.markdown(f":{result}[{previous_problem} = {guess} — {label}]")
+    else:
+        if game["status"] == "won":
+            st.success(f"{game['team']} got 10 correct! +${selected['value']}")
+        else:
+            st.error("No team got 10 correct in time.")
+        if st.button("Return to board", type="primary"):
+            return_to_board()
+
+
+@st.fragment(run_every=1)
+def show_charades_timer(clue_id: str) -> None:
+    game = st.session_state.charades_games[clue_id]
+    remaining = game["deadline"] - monotonic()
+    if remaining <= 0:
+        game["status"] = "timeout"
+        st.session_state.used.add(clue_id)
+        st.rerun()
+    st.metric("Time remaining", f"{ceil(remaining)} seconds")
+
+
+def render_charades(question, selected) -> None:
+    clue_id = selected["id"]
+    game = st.session_state.charades_games.setdefault(
+        clue_id,
+        {"status": "ready", "team": None, "prompt_visible": False, "prompt_seen": False},
+    )
+    if game["status"] == "ready":
+        team = st.selectbox("Answering team", st.session_state.teams, key=f"charades_team_{clue_id}")
+        st.caption("Everyone except the actor should look away while the prompt is visible.")
+        if game["prompt_visible"]:
+            st.info(question["answer"])
+            if st.button("Hide prompt"):
+                game["prompt_visible"] = False
+                game["prompt_seen"] = True
+                st.rerun()
+        else:
+            if st.button("Show secret prompt"):
+                game["prompt_visible"] = True
+                st.rerun()
+            if game["prompt_seen"] and st.button("Start 45 seconds", type="primary"):
+                game.update(status="running", team=team, deadline=monotonic() + 45)
+                st.rerun()
+    elif game["status"] == "running":
+        show_charades_timer(clue_id)
+        st.subheader(f"{game['team']}: act it out!")
+        if st.button("Team guessed correctly", type="primary"):
+            if monotonic() >= game["deadline"]:
+                game["status"] = "timeout"
+            else:
+                game["status"] = "won"
+                st.session_state.scores[game["team"]] += selected["value"]
+                st.session_state.winner_by_clue[clue_id] = game["team"]
+            st.session_state.used.add(clue_id)
+            st.rerun()
+    else:
+        if game["status"] == "won":
+            st.success(f"{game['team']} guessed it! +${selected['value']}")
+        else:
+            st.error("Time's up! No points awarded.")
+        st.write(f"The prompt was: {question['answer']}")
         if st.button("Return to board", type="primary"):
             return_to_board()
 
@@ -418,6 +603,10 @@ if "list_games" not in st.session_state:
 if "challenge_results" not in st.session_state:
     # Outcome of each head-to-head challenge clue: the two teams and the winner (or None).
     st.session_state.challenge_results = {}
+if "math_games" not in st.session_state:
+    st.session_state.math_games = {}
+if "charades_games" not in st.session_state:
+    st.session_state.charades_games = {}
 
 if st.query_params.get("reset_board") == "1":
     st.session_state.used = set()
@@ -425,6 +614,8 @@ if st.query_params.get("reset_board") == "1":
     st.session_state.map_game_points = {}
     st.session_state.list_games = {}
     st.session_state.challenge_results = {}
+    st.session_state.math_games = {}
+    st.session_state.charades_games = {}
     st.session_state.selected_question = None
     st.session_state.question_answered = False
     st.session_state.last_answer_correct = False
@@ -918,6 +1109,20 @@ elif st.session_state.page == "question":
                     st.image(str(image_path))
             else:
                 st.warning(f"Picture not found. Save it as data\\{question['image']}")
+        if question.get("audio") and not mystery_hidden:
+            audio_path = DATA_DIR / question["audio"]
+            if audio_path.is_file():
+                audio_format = {
+                    ".mp3": "audio/mpeg",
+                    ".wav": "audio/wav",
+                    ".ogg": "audio/ogg",
+                }[audio_path.suffix.lower()]
+                st.audio(str(audio_path), format=audio_format)
+            else:
+                st.warning("Audio file is missing. Add the configured file to the data folder.")
+        if question.get("youtube_video_id") and not mystery_hidden:
+            video_url = f"https://www.youtube.com/watch?v={question['youtube_video_id']}"
+            st.video(video_url, width=360)
         if map_spot:
             remaining_steal_teams = [
                 team_name
@@ -961,7 +1166,13 @@ elif st.session_state.page == "question":
             use_container_width=True,
         )
 
-    if question.get("mini_game") == "list_answers":
+    if question.get("mini_game") == "quick_math":
+        render_quick_math(selected)
+
+    elif question.get("mini_game") == "charades":
+        render_charades(question, selected)
+
+    elif question.get("mini_game") == "list_answers":
         render_list_game(question, selected)
 
     elif question.get("mini_game") == "challenge":
@@ -1446,6 +1657,8 @@ elif st.session_state.page == "settings":
         st.session_state.map_game_points = {}
         st.session_state.list_games = {}
         st.session_state.challenge_results = {}
+        st.session_state.math_games = {}
+        st.session_state.charades_games = {}
         st.session_state.scores = {
             team: 0 for team in st.session_state.teams
         }

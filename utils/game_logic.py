@@ -1,4 +1,6 @@
 import json
+import random
+import re
 import unicodedata
 from pathlib import Path
 from typing import NotRequired, TypedDict
@@ -11,13 +13,17 @@ class Question(TypedDict):
     answer: str
     accepted_answers: NotRequired[list[str]]
     image: NotRequired[str]
+    audio: NotRequired[str]
+    youtube_video_id: NotRequired[str]
     rules: NotRequired[str]
     mini_game: NotRequired[str]
+    required_answer_count: NotRequired[int]
     mystery: NotRequired[bool]
     teaser: NotRequired[str]
     answers: NotRequired[list[str]]
     answer_aliases: NotRequired[dict[str, list[str]]]
     answer_images: NotRequired[dict[str, str]]
+    answer_image_captions: NotRequired[list[str]]
     link: NotRequired[str]
     link_label: NotRequired[str]
     manual_points: NotRequired[bool]
@@ -25,7 +31,25 @@ class Question(TypedDict):
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
-MINI_GAMES = {"guess_the_state", "guess_the_country", "list_answers", "challenge"}
+MINI_GAMES = {"guess_the_state", "guess_the_country", "list_answers", "challenge", "quick_math", "charades"}
+
+
+def random_math_problem() -> tuple[str, int]:
+    operation = random.choice(("+", "-", "×", "÷"))
+    if operation == "+":
+        left, right = random.randint(0, 20), random.randint(0, 20)
+        answer = left + right
+    elif operation == "-":
+        left = random.randint(0, 20)
+        right = random.randint(0, left)
+        answer = left - right
+    elif operation == "×":
+        left, right = random.randint(0, 12), random.randint(0, 12)
+        answer = left * right
+    else:
+        right, answer = random.randint(1, 12), random.randint(0, 12)
+        left = right * answer
+    return f"{left} {operation} {right}", answer
 
 
 def load_questions() -> list[Question]:
@@ -49,6 +73,14 @@ def load_questions() -> list[Question]:
             raise ValueError(
                 f"Question {index} mini_game must be one of: {', '.join(sorted(MINI_GAMES))}."
             )
+        if "required_answer_count" in question and mini_game != "list_answers":
+            raise ValueError(
+                f"Question {index} required_answer_count only works with list_answers."
+            )
+        if "answer_image_captions" in question and mini_game != "list_answers":
+            raise ValueError(
+                f"Question {index} answer_image_captions only works with list_answers."
+            )
         # Manually scored questions and mini games (answer picked at random) don't need an answer.
         answer_optional = manual_points is True or mini_game is not None
         answer = question.get("answer", "" if answer_optional else None)
@@ -65,6 +97,8 @@ def load_questions() -> list[Question]:
                 f"Question {index} must have a category, question, and answer "
                 "(accepted_answers, if given, must be a list of strings)."
             )
+        if mini_game == "charades" and not answer.strip():
+            raise ValueError(f"Question {index} charades requires an answer for the actor.")
         if options is not None and (
             not isinstance(options, list)
             or not all(isinstance(option, str) for option in options)
@@ -109,6 +143,17 @@ def load_questions() -> list[Question]:
                     "'answer_aliases', if given, must map an answer to a list of other names."
                 )
             validated_question["answers"] = answers
+            required_answer_count = question.get("required_answer_count", len(answers))
+            if (
+                type(required_answer_count) is not int
+                or not 1 <= required_answer_count <= len(answers)
+            ):
+                raise ValueError(
+                    f"Question {index} required_answer_count must be between 1 and "
+                    f"the number of answers ({len(answers)})."
+                )
+            if required_answer_count < len(answers):
+                validated_question["required_answer_count"] = required_answer_count
             if answer_aliases:
                 validated_question["answer_aliases"] = answer_aliases
 
@@ -122,6 +167,27 @@ def load_questions() -> list[Question]:
                 )
             if answer_images:
                 validated_question["answer_images"] = answer_images
+
+            answer_image_captions = question.get("answer_image_captions")
+            if answer_image_captions is not None:
+                if (
+                    not isinstance(answer_image_captions, list)
+                    or len(answer_image_captions) != len(answers)
+                    or not all(
+                        isinstance(caption, str) and caption
+                        for caption in answer_image_captions
+                    )
+                ):
+                    raise ValueError(
+                        f"Question {index} answer_image_captions must contain one non-empty "
+                        "caption per answer."
+                    )
+                if set(answer_images) != set(answers):
+                    raise ValueError(
+                        f"Question {index} needs an answer image for every answer when "
+                        "answer_image_captions are given."
+                    )
+                validated_question["answer_image_captions"] = answer_image_captions
 
         rules = question.get("rules")
         if rules is not None:
@@ -161,6 +227,30 @@ def load_questions() -> list[Question]:
                 raise ValueError(f"Question {index} image must be a file name.")
             validated_question["image"] = image
 
+        audio = question.get("audio")
+        if audio is not None:
+            if (
+                not isinstance(audio, str)
+                or not audio
+                or Path(audio).name != audio
+                or Path(audio).suffix.lower() not in {".mp3", ".wav", ".ogg"}
+            ):
+                raise ValueError(
+                    f"Question {index} audio must be an MP3, WAV, or OGG file name in data."
+                )
+            validated_question["audio"] = audio
+
+        youtube_video_id = question.get("youtube_video_id")
+        if youtube_video_id is not None:
+            if (
+                not isinstance(youtube_video_id, str)
+                or not re.fullmatch(r"[A-Za-z0-9_-]{11}", youtube_video_id)
+            ):
+                raise ValueError(f"Question {index} youtube_video_id must be a YouTube video ID.")
+            if audio is not None:
+                raise ValueError(f"Question {index} cannot have both audio and a YouTube video.")
+            validated_question["youtube_video_id"] = youtube_video_id
+
         validated_questions.append(validated_question)
 
     return validated_questions
@@ -192,3 +282,8 @@ def match_list_answer(question: Question, typed_answer: str) -> str | None:
         if any(typed == _normalize(name) for name in [answer, *aliases.get(answer, [])]):
             return answer
     return None
+
+
+def list_game_is_complete(question: Question, found_answers: list[str]) -> bool:
+    required_count = question.get("required_answer_count", len(question["answers"]))
+    return len(found_answers) >= required_count

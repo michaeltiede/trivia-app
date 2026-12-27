@@ -40,6 +40,8 @@ To have players type their answer instead of picking from a list, leave out `opt
 }
 ```
 
+For a music clue, put an MP3, WAV, or OGG file you have permission to use in the `data` folder and add its file name as `"audio"`. Use a neutral file name to avoid giving away the answer. Alternatively, set `"youtube_video_id"` to a YouTube video ID to display a normal YouTube player; the video and its title may reveal the answer. Use either `audio` or `youtube_video_id`, not both.
+
 For an outside game (like WorldGuessr), add a `link` to show a button that opens the site in a new tab, and set `manual_points` to `true`. Instead of an answer, the host types in the points each team earned. The team awarded the most points gets the clue's outline color. Any question can also have a `rules` line, which is shown under the question:
 
 ```json
@@ -65,7 +67,11 @@ For a "guess the state" mini game, set `mini_game` to `"guess_the_state"`. The c
 
 Use `"guess_the_country"` instead for a globe with a random dot in a random country. Common names count (for example "USA", "UK", "DRC"). Once the clue is over, the map zooms in, country borders appear, and the right country is highlighted.
 
-For a "name them all" question, set `mini_game` to `"list_answers"` and list every correct answer in `answers`. The host types the team's answers one at a time and each is marked ✅ or ❌. A team must name them all to win. After a wrong answer, click **CLEAR FOR STEAL** to wipe the list for the next team. Use `answer_aliases` for other accepted names:
+For a timed math clue, set `mini_game` to `"quick_math"`. The selected team has 30 seconds to answer 10 random arithmetic problems correctly. Wrong answers appear in red and the game moves on; if time runs out, another team can steal with a fresh 30 seconds.
+
+For charades, set `mini_game` to `"charades"` and put the secret prompt in `answer`. The actor reveals and hides the prompt while teammates look away, then starts the 45-second timer. The host clicks **Team guessed correctly** before time runs out to award the clue's points.
+
+For a "name them all" question, set `mini_game` to `"list_answers"` and list every correct answer in `answers`. The host types the team's answers one at a time and each is marked ✅ or ❌. By default, a team must name them all to win; set `required_answer_count` if any N correct answers are enough. After a wrong answer, click **CLEAR FOR STEAL** to wipe the list for the next team. Use `answer_aliases` for other accepted names:
 
 ```json
 {
@@ -81,6 +87,14 @@ Add `answer_images` to show a picture of each answer as soon as it's named (and 
 
 ```json
 "answer_images": { "Benedict Cumberbatch": "cumberbatch.webp", "Tom Hiddleston": "hiddleston.webp" }
+```
+
+To show all answer pictures before guessing, add an `answer_image_captions` list in the same order as `answers`. The captions appear under each picture with its rank number; answer names stay hidden until the list game ends.
+
+For example, this lets a team win after naming any five answers:
+
+```json
+"required_answer_count": 5
 ```
 
 For a head-to-head mini game (arm wrestling, rock-paper-scissors, and so on), set `mini_game` to `"challenge"`. The host picks the two teams, then clicks which team won. The winner gets the clue's points; there's also a **NO WINNER** button:
