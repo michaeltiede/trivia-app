@@ -66,6 +66,12 @@ def show_question_title(title: str) -> None:
         st.subheader(title)
 
 
+def show_bonus_question(question) -> None:
+    show_question_title(question["question"])
+    if question.get("image_url"):
+        st.image(question["image_url"], width=634, alt="Image for the bonus round question")
+
+
 def load_bonus_question():
     with (DATA_DIR / "bonus_question.json").open(encoding="utf-8") as file:
         data = json.load(file)
@@ -81,11 +87,26 @@ def load_bonus_question():
         or not all(isinstance(answer, str) and answer.strip() for answer in data.get("accepted_answers", []))
     ):
         raise ValueError("Provide a question, an answer, and optional accepted_answers as a list of text.")
+    scoring = data.get("scoring", "exact")
+    if scoring not in ("exact", "closest_rank"):
+        raise ValueError("Bonus scoring must be exact or closest_rank.")
+    if scoring == "closest_rank" and (
+        not re.fullmatch(r"[0-9]{1,3}", data["answer"].strip())
+        or not 1 <= int(data["answer"].strip()) <= 366
+    ):
+        raise ValueError("The correct rank must be a whole number from 1 to 366.")
+    image_url = data.get("image_url")
+    if image_url is not None and (
+        not isinstance(image_url, str) or not image_url.startswith("https://")
+    ):
+        raise ValueError("The bonus image URL must start with https://.")
     return {
         "category": "Bonus Round",
         "question": data["question"],
         "answer": data["answer"],
         "accepted_answers": data.get("accepted_answers", []),
+        "scoring": scoring,
+        "image_url": image_url,
     }
 
 
@@ -1546,6 +1567,7 @@ elif st.session_state.page == "board":
 elif st.session_state.page == "bonus":
     st.header("BONUS ROUND")
     game = st.session_state.bonus_round
+    scoring = game["question"].get("scoring", "exact") if game is not None else "exact"
     if game is None:
         try:
             bonus_question = load_bonus_question()
@@ -1591,8 +1613,14 @@ elif st.session_state.page == "bonus":
             game["status"] = "answers"
             st.rerun()
     elif game["status"] == "answers":
-        show_question_title(game["question"]["question"])
-        st.caption("Each team types an answer. Answers stay hidden until everyone submits.")
+        show_bonus_question(game["question"])
+        if scoring == "closest_rank":
+            st.caption(
+                "Each team enters a rank from 1 to 366. Closest wins their wager; "
+                "all other teams lose theirs. Tied closest teams all win."
+            )
+        else:
+            st.caption("Each team types an answer. Answers stay hidden until everyone submits.")
         with st.form("bonus_answers"):
             answers = {
                 team: st.text_input(team, type="password", key=f"bonus_answer_{index}")
@@ -1602,22 +1630,47 @@ elif st.session_state.page == "bonus":
         if answers_submitted:
             if any(not answer.strip() for answer in answers.values()):
                 st.warning("Enter an answer for every team.")
+            elif scoring == "closest_rank" and any(
+                not re.fullmatch(r"[0-9]{1,3}", answer.strip())
+                or not 1 <= int(answer.strip()) <= 366
+                for answer in answers.values()
+            ):
+                st.warning("Every answer must be a whole-number rank from 1 to 366.")
             else:
                 game["results"] = {}
+                closest_teams = set()
+                if scoring == "closest_rank":
+                    target = int(game["question"]["answer"])
+                    distances = {team: abs(int(answer.strip()) - target) for team, answer in answers.items()}
+                    closest_distance = min(distances.values())
+                    closest_teams = {team for team, distance in distances.items() if distance == closest_distance}
                 for team in game["teams"]:
-                    correct = is_correct(game["question"], answers[team])
+                    correct = (
+                        team in closest_teams
+                        if scoring == "closest_rank"
+                        else is_correct(game["question"], answers[team])
+                    )
                     change = game["wagers"][team] * (1 if correct else -1)
                     st.session_state.scores[team] += change
                     game["results"][team] = {"answer": answers[team], "correct": correct, "change": change}
                 game["status"] = "done"
                 st.rerun()
     else:
-        show_question_title(game["question"]["question"])
-        st.write(f"Correct answer: {game['question']['answer']}")
+        show_bonus_question(game["question"])
+        if scoring == "closest_rank":
+            st.subheader(f"Correct rank: {game['question']['answer']}", anchor=False)
+        else:
+            st.subheader(f"Correct answer: {game['question']['answer']}", anchor=False)
         for team in game["teams"]:
             result = game["results"][team]
-            outcome = "Correct" if result["correct"] else "Incorrect"
-            st.write(f"{team}: {result['answer']} — {outcome}, {result['change']:+,} points")
+            if scoring == "closest_rank":
+                outcome = "Closest" if result["correct"] else "Not closest"
+            else:
+                outcome = "Correct" if result["correct"] else "Incorrect"
+            result_text = f"{team}: {result['answer']} — {outcome}, {result['change']:+,} points"
+            result_text = re.sub(r"([\\`*_{}\[\]()#+.!|>~-])", r"\\\1", result_text)
+            color = "green" if result["correct"] else "red"
+            st.subheader(f":{color}[{result_text}]", anchor=False)
         if st.button("Return to board", type="primary"):
             return_to_board()
 

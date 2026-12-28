@@ -1,1 +1,6 @@
-{}
+{
+  "question": "Among U.S. birthdays, how does December 28 rank in frequency? (1 = most common)",
+  "answer": "6",
+  "scoring": "closest_rank",
+  "image_url": "https://preview.redd.it/most-and-least-common-birthdays-v0-j8hzmir8ij5b1.jpg?auto=webp&s=484d8ef96892e2cf2c4ef258dbd4d64ae2fdd67e"
+}
