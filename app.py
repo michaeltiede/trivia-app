@@ -1,5 +1,7 @@
 from collections import defaultdict
 from math import ceil
+from random import sample
+import re
 from time import monotonic
 
 import plotly.graph_objects as go
@@ -12,6 +14,7 @@ from utils.game_logic import (
     list_game_is_complete,
     load_questions,
     match_list_answer,
+    naughty_or_nice_changes,
     random_math_problem,
 )
 from utils.us_states import random_state_point
@@ -331,6 +334,11 @@ def render_list_game(question, selected) -> None:
             return_to_board()
 
 
+def show_countdown(remaining: float) -> None:
+    with st.container(key="countdown"):
+        st.metric("Time remaining", f"{ceil(remaining)} seconds")
+
+
 @st.fragment(run_every=1)
 def show_math_timer(clue_id: str) -> None:
     game = st.session_state.math_games[clue_id]
@@ -339,7 +347,7 @@ def show_math_timer(clue_id: str) -> None:
         game["attempted"].append(game["team"])
         game["status"] = "timeout"
         st.rerun()
-    st.metric("Time remaining", f"{ceil(remaining)} seconds")
+    show_countdown(remaining)
 
 
 def render_quick_math(selected) -> None:
@@ -416,6 +424,155 @@ def render_quick_math(selected) -> None:
 
 
 @st.fragment(run_every=1)
+def show_lightning_timer(clue_id: str) -> None:
+    game = st.session_state.lightning_games[clue_id]
+    remaining = game["deadline"] - monotonic()
+    if remaining <= 0:
+        game["status"] = "timeout"
+        st.session_state.used.add(clue_id)
+        st.rerun()
+    show_countdown(remaining)
+
+
+def render_lightning_round(question, selected) -> None:
+    clue_id = selected["id"]
+    duration = 60
+    game = st.session_state.lightning_games.setdefault(clue_id, {"status": "ready"})
+    if game.get("results"):
+        marks = " ".join("✅" if result else "❌" for result in game["results"])
+        st.markdown(
+            f'<div style="font-size: 40px; line-height: 1.3;">{marks}</div>',
+            unsafe_allow_html=True,
+        )
+    if game["status"] == "ready":
+        team = st.selectbox("Answering team", st.session_state.teams, key=f"lightning_team_{clue_id}")
+        if st.button(f"Start {duration} seconds", type="primary"):
+            game.update(
+                status="running",
+                team=team,
+                prompts=sample(question["prompts"], len(question["prompts"])),
+                index=0,
+                results=[],
+                deadline=monotonic() + duration,
+            )
+            st.rerun()
+    elif game["status"] == "running":
+        controls_column, prompt_column = st.columns([1, 3])
+        with controls_column:
+            show_lightning_timer(clue_id)
+            st.subheader(f"{game['team']}: Question {game['index'] + 1} of 10")
+            correct_column, incorrect_column = st.columns(2)
+            with correct_column:
+                correct = st.button("Correct", type="primary", use_container_width=True)
+            with incorrect_column:
+                incorrect = st.button("Incorrect", use_container_width=True)
+        with prompt_column:
+            with st.container(key="lightning-prompt"):
+                prompt = game["prompts"][game["index"]]
+                st.subheader(prompt)
+                images = question.get("prompt_images", {}).get(prompt)
+                if isinstance(images, str):
+                    st.image(images, width=200)
+                elif images:
+                    for column, (caption, image_url) in zip(st.columns(len(images)), images.items()):
+                        with column:
+                            st.image(image_url, caption=caption, width=180)
+        if correct or incorrect:
+            if monotonic() >= game["deadline"]:
+                game["status"] = "timeout"
+                st.session_state.used.add(clue_id)
+            else:
+                game["results"].append(correct)
+                game["index"] += 1
+                if game["index"] == 10:
+                    game["status"] = "won" if sum(game["results"]) >= 7 else "lost"
+                    if game["status"] == "won":
+                        st.session_state.scores[game["team"]] += selected["value"]
+                        st.session_state.winner_by_clue[clue_id] = game["team"]
+                    st.session_state.used.add(clue_id)
+            st.rerun()
+    else:
+        if game["status"] == "won":
+            st.success(f"{game['team']} got {sum(game['results'])} of 10 correct! +${selected['value']}")
+        elif game["status"] == "lost":
+            st.error(f"{game['team']} got {sum(game['results'])} of 10 correct. No points awarded.")
+        else:
+            st.error(
+                f"Time's up! {game['team']} answered {game['index']} of 10 "
+                f"with {sum(game['results'])} correct. No points awarded."
+            )
+        if st.button("Return to board", type="primary"):
+            return_to_board()
+
+
+@st.fragment(run_every=1)
+def show_naughty_or_nice_timer(clue_id: str) -> None:
+    game = st.session_state.naughty_or_nice_games[clue_id]
+    remaining = game["deadline"] - monotonic()
+    if remaining <= 0:
+        game["status"] = "reveal"
+        st.rerun()
+    show_countdown(remaining)
+
+
+def render_naughty_or_nice(selected) -> None:
+    clue_id = selected["id"]
+    game = st.session_state.naughty_or_nice_games.setdefault(clue_id, {"status": "ready"})
+
+    if game["status"] != "done" and len(set(st.session_state.teams)) != len(st.session_state.teams):
+        st.error("Team names must be unique before playing Naughty or Nice.")
+        return
+    if game["status"] in ("discussing", "reveal") and game["teams"] != st.session_state.teams:
+        st.warning("The teams changed during this round. Restart the discussion with the current teams.")
+        if st.button("Restart discussion"):
+            game.clear()
+            game["status"] = "ready"
+            st.rerun()
+        return
+
+    if game["status"] == "ready":
+        if st.button("Start 90 seconds", type="primary"):
+            game.update(
+                status="discussing",
+                teams=list(st.session_state.teams),
+                deadline=monotonic() + 90,
+            )
+            st.rerun()
+    elif game["status"] == "discussing":
+        show_naughty_or_nice_timer(clue_id)
+        st.info("Teams may talk, bargain, and lie until time is up.")
+    elif game["status"] == "reveal":
+        st.subheader("Time's up! Captains reveal on the count of three.")
+        st.caption("After the reveal, enter each team's choice. Choices cannot be changed after scoring.")
+        with st.form(key=f"naughty_or_nice_form_{clue_id}"):
+            selections = {}
+            for index, team in enumerate(game["teams"]):
+                selections[team] = st.radio(
+                    team, ["Nice", "Naughty"], index=None, horizontal=True,
+                    key=f"naughty_or_nice_{clue_id}_{index}",
+                )
+            submitted = st.form_submit_button("Apply scores", type="primary")
+        if submitted:
+            if any(choice is None for choice in selections.values()):
+                st.warning("Choose Nice or Naughty for every team.")
+            else:
+                choices = {team: choice for team, choice in selections.items() if choice is not None}
+                scores = {team: st.session_state.scores[team] for team in game["teams"]}
+                changes = naughty_or_nice_changes(scores, choices)
+                for team, points in changes.items():
+                    st.session_state.scores[team] += points
+                game.update(status="done", choices=choices, changes=changes)
+                st.session_state.used.add(clue_id)
+                st.rerun()
+    else:
+        st.subheader("Results")
+        for team, points in game["changes"].items():
+            st.write(f"{team}: {game['choices'][team]} — {points:+,} points")
+        if st.button("Return to board", type="primary"):
+            return_to_board()
+
+
+@st.fragment(run_every=1)
 def show_charades_timer(clue_id: str) -> None:
     game = st.session_state.charades_games[clue_id]
     remaining = game["deadline"] - monotonic()
@@ -423,7 +580,7 @@ def show_charades_timer(clue_id: str) -> None:
         game["status"] = "timeout"
         st.session_state.used.add(clue_id)
         st.rerun()
-    st.metric("Time remaining", f"{ceil(remaining)} seconds")
+    show_countdown(remaining)
 
 
 def render_charades(question, selected) -> None:
@@ -468,6 +625,16 @@ def render_charades(question, selected) -> None:
         st.write(f"The prompt was: {question['answer']}")
         if st.button("Return to board", type="primary"):
             return_to_board()
+
+
+@st.fragment(run_every=1)
+def show_challenge_timer(clue_id: str) -> None:
+    state = st.session_state.challenge_results[clue_id]
+    remaining = state["deadline"] - monotonic()
+    if remaining <= 0:
+        state["timed_out"] = True
+        st.rerun()
+    show_countdown(remaining)
 
 
 def render_challenge_game(question, selected) -> None:
@@ -516,6 +683,16 @@ def render_challenge_game(question, selected) -> None:
                     "done": False,
                 }
                 st.rerun()
+        elif question.get("timer_seconds"):
+            if st.button(f"Start {question['timer_seconds']} seconds", type="primary"):
+                st.session_state.challenge_results[clue_id] = {
+                    "teams": [challenger, opponent],
+                    "winner": None,
+                    "done": False,
+                    "deadline": monotonic() + question["timer_seconds"],
+                    "timed_out": False,
+                }
+                st.rerun()
         else:
             winner_buttons(challenger, opponent)
     elif not state["done"]:
@@ -527,6 +704,17 @@ def render_challenge_game(question, selected) -> None:
             f'<span style="color:{get_team_color(opponent)};">{escape(opponent)}</span></div>',
             unsafe_allow_html=True,
         )
+        if question.get("timer_seconds"):
+            if "deadline" not in state:
+                if st.button(f"Start {question['timer_seconds']} seconds", type="primary"):
+                    state["deadline"] = monotonic() + question["timer_seconds"]
+                    state["timed_out"] = False
+                    st.rerun()
+                return
+            if state["timed_out"]:
+                st.warning("Time's up! Choose the winning team.")
+            else:
+                show_challenge_timer(clue_id)
         winner_buttons(challenger, opponent)
     else:
         winner = state["winner"]
@@ -575,7 +763,7 @@ def return_to_board() -> None:
 if "selected_question" not in st.session_state:
     st.session_state.selected_question = None
 if "page" not in st.session_state:
-    st.session_state.page = "board"
+    st.session_state.page = "welcome"
 if "question_answered" not in st.session_state:
     st.session_state.question_answered = False
 if "last_answer_correct" not in st.session_state:
@@ -607,6 +795,23 @@ if "math_games" not in st.session_state:
     st.session_state.math_games = {}
 if "charades_games" not in st.session_state:
     st.session_state.charades_games = {}
+if "lightning_games" not in st.session_state:
+    st.session_state.lightning_games = {}
+if "naughty_or_nice_games" not in st.session_state:
+    st.session_state.naughty_or_nice_games = {}
+
+old_prefix = "2026 Wrapped_"
+new_prefix = "Santa's 2026 Wrapped_"
+for old_id in [clue_id for clue_id in st.session_state.used if clue_id.startswith(old_prefix)]:
+    st.session_state.used.remove(old_id)
+    st.session_state.used.add(new_prefix + old_id[len(old_prefix):])
+for old_id in [clue_id for clue_id in st.session_state.winner_by_clue if clue_id.startswith(old_prefix)]:
+    new_id = new_prefix + old_id[len(old_prefix):]
+    st.session_state.winner_by_clue.setdefault(new_id, st.session_state.winner_by_clue.pop(old_id))
+selected = st.session_state.selected_question
+if selected and selected["category"] == "2026 Wrapped":
+    selected["category"] = "Santa's 2026 Wrapped"
+    selected["id"] = new_prefix + selected["id"][len(old_prefix):]
 
 if st.query_params.get("reset_board") == "1":
     st.session_state.used = set()
@@ -616,6 +821,8 @@ if st.query_params.get("reset_board") == "1":
     st.session_state.challenge_results = {}
     st.session_state.math_games = {}
     st.session_state.charades_games = {}
+    st.session_state.lightning_games = {}
+    st.session_state.naughty_or_nice_games = {}
     st.session_state.selected_question = None
     st.session_state.question_answered = False
     st.session_state.last_answer_correct = False
@@ -668,6 +875,61 @@ st.markdown(
     }
     [data-testid="stCaptionContainer"] {
         color: #DCE6FF;
+    }
+    .st-key-welcome-content [data-testid="stVerticalBlock"] {
+        gap: 0.4rem;
+    }
+    .st-key-welcome-content [data-testid="stMarkdownContainer"] p,
+    .st-key-welcome-content [data-testid="stMarkdownContainer"] li {
+        font-size: 20px;
+        line-height: 1.3;
+    }
+    .st-key-welcome-content h2,
+    .st-key-welcome-content h3 {
+        padding: 0.2rem 0;
+    }
+    .welcome-rules, .welcome-categories {
+        border-radius: 6px;
+        color: #F7F9FF;
+        font-size: 20px;
+        line-height: 1.3;
+        padding: 12px 16px;
+    }
+    .welcome-rules {
+        background: rgba(130, 20, 30, 0.4);
+        border-left: 4px solid #FF9B9B;
+    }
+    .welcome-categories {
+        background: rgba(12, 120, 70, 0.3);
+        border-left: 4px solid #8FFFC1;
+    }
+    .welcome-rules div + div, .welcome-categories div + div {
+        margin-top: 0.35rem;
+    }
+    .welcome-rules strong {
+        color: #FF9B9B;
+    }
+    .welcome-categories strong {
+        color: #8FFFC1;
+    }
+    .st-key-countdown [data-testid="stMetric"] {
+        background: #FFD84D;
+        border: 3px solid #FFF2A6;
+        border-radius: 12px;
+        box-shadow: 0 0 18px rgba(255, 216, 77, 0.55);
+        max-width: 320px;
+        padding: 10px 18px;
+    }
+    .st-key-countdown [data-testid="stMetricLabel"] p {
+        color: #071B52 !important;
+        font-size: 19px !important;
+        font-weight: 800;
+    }
+    .st-key-countdown [data-testid="stMetricValue"] p {
+        color: #071B52 !important;
+        font-size: clamp(36px, 5vw, 48px) !important;
+        font-weight: 900;
+        line-height: 1.15;
     }
     .category {
         background: #123B91;
@@ -818,6 +1080,16 @@ st.markdown(
         object-fit: contain;
         margin: 0 auto;
     }
+    .st-key-lightning-prompt [data-testid="stImage"] img {
+        max-height: min(180px, 24vh);
+    }
+    .st-key-lightning-prompt .stMarkdownColoredText {
+        color: #FFD84D !important;
+    }
+    .st-key-lightning-prompt .stMarkdownColoredBackground {
+        background-color: #75D7FF !important;
+        color: #071B52 !important;
+    }
     [data-testid="stImageCaption"] {
         color: #FFFFFF !important;
         font-size: 20px;
@@ -950,9 +1222,13 @@ st.markdown(
 
 st.title("MICHAELS WILD TRIVIA!")
 
-nav1, nav2, nav3 = st.columns(3)
+nav0, nav1, nav2, nav3 = st.columns(4)
+with nav0:
+    if st.button("HOW TO PLAY", key="nav_welcome", width="stretch"):
+        st.session_state.page = "welcome"
+        st.rerun()
 with nav1:
-    if st.button("JEOPARDY BOARD", use_container_width=True):
+    if st.button("TRIVIA BOARD", use_container_width=True):
         st.session_state.page = "board"
         st.rerun()
 with nav2:
@@ -966,7 +1242,53 @@ with nav3:
 
 st.divider()
 
-if st.session_state.page == "board":
+if st.session_state.page == "welcome":
+    with st.container(key="welcome-content"):
+        st.header("Welcome to Michael's Crazy Trivia!")
+        st.write("Expect trivia, pictures, music, maps, and team challenges.")
+        if st.button("START GAME", key="start_game", type="primary"):
+            st.session_state.page = "setup"
+            st.rerun()
+
+        rules_column, categories_column = st.columns([3, 2])
+        with rules_column:
+            st.subheader("How to play")
+            st.markdown(
+                """
+                <div class="welcome-rules">
+                    <div><strong>Start:</strong> Team with closest birthday goes first! Clues rise by 200 points per row.</div>
+                    <div><strong>Turns:</strong> Pick counter-clockwise. Correct answer? Pick again!</div>
+                    <div><strong>Steals:</strong> Most questions allow steals. Fastest hand up goes first; the judge decides. No cheating!</div>
+                    <div><strong>Correct steal:</strong> The next team in turn order picks, not the stealing team.</div>
+                    <div><strong>Surprises:</strong> Clues can be unfair, give points away, or add points. Tough luck!</div>
+                    <div><strong>Losing Points:</strong> Judge Lauren may take points and leave coal for distractions, excessive noise, or not paying attention. Don't spoil the game for others!</div>
+                    <div><strong>Remember:</strong> This game has no rules.</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with categories_column:
+            st.subheader("Categories")
+            category_descriptions = {
+                "Santa's 2026 Wrapped": "Year in review.",
+                "Hold my Eggnog": "Mini-games and Challenges.",
+                "Where in the World is Santa?": "Geography.",
+                "Elves' Workshop Playlist": "Music.",
+                "Yule Learn Something": "Science and History.",
+                "Mrs. Claus is Drunk": "Wild-card and Crazy Questions!",
+            }
+            category_rows = []
+            for category in categories:
+                description = category_descriptions.get(category)
+                detail = f" — {escape(description)}" if description else ""
+                category_rows.append(f"<div><strong>{escape(category)}</strong>{detail}</div>")
+            st.markdown(
+                '<div class="welcome-categories">' + "".join(category_rows) + "</div>",
+                unsafe_allow_html=True,
+            )
+
+elif st.session_state.page == "board":
     ranked_board_teams = sorted(
         st.session_state.teams,
         key=lambda team: st.session_state.scores[team],
@@ -1068,6 +1390,10 @@ elif st.session_state.page == "question":
 
     map_spot = None
     mini_game = question.get("mini_game")
+    lightning_active = (
+        mini_game == "lightning_round"
+        and st.session_state.lightning_games.get(selected["id"], {}).get("status") == "running"
+    )
     if mini_game in MAP_GAMES:
         if selected["id"] not in st.session_state.map_game_points:
             pick_random_point = MAP_GAMES[mini_game][0]
@@ -1096,11 +1422,12 @@ elif st.session_state.page == "question":
         and selected["id"] not in st.session_state.challenge_results
     )
 
-    with st.container(border=True):
-        if mystery_hidden:
-            st.subheader(question.get("teaser", DEFAULT_MYSTERY_TEASER))
-        else:
-            st.subheader(question["question"])
+    with st.container(border=not lightning_active):
+        if not lightning_active:
+            if mystery_hidden:
+                st.subheader(question.get("teaser", DEFAULT_MYSTERY_TEASER))
+            else:
+                st.subheader(question["question"])
         if question.get("image") and not mystery_hidden:
             image_path = DATA_DIR / question["image"]
             if image_path.is_file():
@@ -1138,7 +1465,14 @@ elif st.session_state.page == "question":
             )
             show_map_game(map_spot, mini_game, reveal=clue_resolved)
 
-    if question.get("rules") and not mystery_hidden:
+    if question.get("rules") and not mystery_hidden and not lightning_active:
+        rules_html = re.sub(
+            r"\*\*(.+?)\*\*",
+            r'<mark style="background:#FFD84D; color:#071B52; padding:2px 4px; border-radius:4px;">\1</mark>',
+            escape(question["rules"]),
+        )
+        if mini_game == "naughty_or_nice":
+            rules_html = rules_html.replace("\n", "<br>")
         st.markdown(
             f"""
             <div style="
@@ -1151,13 +1485,13 @@ elif st.session_state.page == "question":
                 margin: 4px 0 12px;
                 padding: 12px 16px;
             ">
-                <span style="color:#FFD84D; font-weight:900;">RULES:</span> {escape(question["rules"])}
+                <span style="color:#FFD84D; font-weight:900;">RULES:</span> {rules_html}
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-    if question.get("link"):
+    if question.get("link") and not mystery_hidden:
         # Opens in a new tab so this tab (and the game state) stays put.
         st.link_button(
             question["link_label"],
@@ -1168,6 +1502,12 @@ elif st.session_state.page == "question":
 
     if question.get("mini_game") == "quick_math":
         render_quick_math(selected)
+
+    elif question.get("mini_game") == "lightning_round":
+        render_lightning_round(question, selected)
+
+    elif question.get("mini_game") == "naughty_or_nice":
+        render_naughty_or_nice(selected)
 
     elif question.get("mini_game") == "charades":
         render_charades(question, selected)
@@ -1608,8 +1948,9 @@ elif st.session_state.page == "scoreboard":
         ]
         st.rerun()
 
-elif st.session_state.page == "settings":
-    st.header("Game settings")
+elif st.session_state.page in ("settings", "setup"):
+    is_setup = st.session_state.page == "setup"
+    st.header("Set up your teams" if is_setup else "Game settings")
 
     number_of_teams = st.number_input(
         "Number of teams",
@@ -1636,7 +1977,7 @@ elif st.session_state.page == "settings":
 
         new_teams.append(name.strip() or f"Team {i + 1}")
 
-    if st.button("Save teams", type="primary"):
+    if st.button("Save teams & start" if is_setup else "Save teams", key="save_teams", type="primary"):
         old_scores = st.session_state.scores.copy()
 
         st.session_state.teams = new_teams
@@ -1645,6 +1986,8 @@ elif st.session_state.page == "settings":
             for team in new_teams
         }
 
+        if is_setup:
+            st.session_state.page = "board"
         st.rerun()
 
     st.divider()
@@ -1659,6 +2002,8 @@ elif st.session_state.page == "settings":
         st.session_state.challenge_results = {}
         st.session_state.math_games = {}
         st.session_state.charades_games = {}
+        st.session_state.lightning_games = {}
+        st.session_state.naughty_or_nice_games = {}
         st.session_state.scores = {
             team: 0 for team in st.session_state.teams
         }

@@ -17,6 +17,8 @@ PROMPT = "Untangling Christmas lights while wearing oven mitts"
 class CharadesTests(unittest.TestCase):
     def start_game(self):
         app = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py")).run()
+        app.button(key="start_game").click().run()
+        app.button(key="save_teams").click().run()
         app.button(key="clue_2_3").click().run()
         self.assertFalse(app.exception)
         self.assertFalse(app.info)

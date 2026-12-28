@@ -76,6 +76,9 @@ class ListAnswersTests(unittest.TestCase):
         clue = clues[4]
         self.assertTrue(clue["question"].startswith("PUT IN ORDER"))
         self.assertNotIn("options", clue)
+        self.assertTrue(is_correct(clue, "2, 4, 3, 1"))
+        self.assertTrue(is_correct(clue, "2431"))
+        self.assertFalse(is_correct(clue, "2, 3, 4, 1"))
         self.assertTrue(is_correct(clue, "Rudolph, Jingle Bell Rock, Last Christmas, All I Want for Christmas Is You"))
         self.assertTrue(is_correct(clue, "Rudolph the Red-Nosed Reindeer, Jingle Bell Rock, Last Christmas, All I Want for Christmas Is You"))
         self.assertFalse(is_correct(clue, "Jingle Bell Rock, Rudolph, Last Christmas, All I Want for Christmas Is You"))

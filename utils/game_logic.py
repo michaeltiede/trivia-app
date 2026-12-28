@@ -17,6 +17,9 @@ class Question(TypedDict):
     youtube_video_id: NotRequired[str]
     rules: NotRequired[str]
     mini_game: NotRequired[str]
+    prompts: NotRequired[list[str]]
+    prompt_images: NotRequired[dict[str, str | dict[str, str]]]
+    timer_seconds: NotRequired[int]
     required_answer_count: NotRequired[int]
     mystery: NotRequired[bool]
     teaser: NotRequired[str]
@@ -31,7 +34,35 @@ class Question(TypedDict):
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
-MINI_GAMES = {"guess_the_state", "guess_the_country", "list_answers", "challenge", "quick_math", "charades"}
+MINI_GAMES = {"guess_the_state", "guess_the_country", "list_answers", "challenge", "quick_math", "charades", "lightning_round", "naughty_or_nice"}
+
+
+def naughty_or_nice_changes(scores: dict[str, int], choices: dict[str, str]) -> dict[str, int]:
+    if len(scores) < 2 or scores.keys() != choices.keys() or any(
+        choice not in ("Nice", "Naughty") for choice in choices.values()
+    ):
+        raise ValueError("Naughty or Nice requires a choice for each of at least two teams.")
+
+    changes = {team: 0 for team in scores}
+    nice = [team for team in scores if choices[team] == "Nice"]
+    naughty = [team for team in scores if choices[team] == "Naughty"]
+    if not naughty:
+        last_score = min(scores.values())
+        for team in nice:
+            if scores[team] == last_score:
+                changes[team] = 1000
+    elif not nice:
+        first_score = max(scores.values())
+        for team in naughty:
+            if scores[team] == first_score:
+                changes[team] = -1000
+    else:
+        share, remainder = divmod(300 * len(naughty), len(nice))
+        for index, team in enumerate(nice):
+            changes[team] = -share - (1 if index < remainder else 0)
+        for team in naughty:
+            changes[team] = 300
+    return changes
 
 
 def random_math_problem() -> tuple[str, int]:
@@ -81,6 +112,12 @@ def load_questions() -> list[Question]:
             raise ValueError(
                 f"Question {index} answer_image_captions only works with list_answers."
             )
+        if "timer_seconds" in question:
+            timer_seconds = question["timer_seconds"]
+            if mini_game != "challenge" or type(timer_seconds) is not int or timer_seconds <= 0:
+                raise ValueError(
+                    f"Question {index} timer_seconds must be a positive integer for a challenge."
+                )
         # Manually scored questions and mini games (answer picked at random) don't need an answer.
         answer_optional = manual_points is True or mini_game is not None
         answer = question.get("answer", "" if answer_optional else None)
@@ -122,6 +159,43 @@ def load_questions() -> list[Question]:
             validated_question["manual_points"] = True
         if mini_game is not None:
             validated_question["mini_game"] = mini_game
+        if "timer_seconds" in question:
+            validated_question["timer_seconds"] = question["timer_seconds"]
+
+        if mini_game == "lightning_round":
+            prompts = question.get("prompts")
+            if (
+                not isinstance(prompts, list)
+                or len(prompts) != 10
+                or not all(isinstance(item, str) and item.strip() for item in prompts)
+                or len(set(prompts)) != 10
+            ):
+                raise ValueError(f"Question {index} lightning_round needs 10 distinct non-empty prompts.")
+            validated_question["prompts"] = prompts
+            prompt_images = question.get("prompt_images", {})
+            if not isinstance(prompt_images, dict) or not all(
+                prompt in prompts
+                and (
+                    (isinstance(images, str) and images.startswith("https://"))
+                    or (
+                        isinstance(images, dict)
+                        and bool(images)
+                        and all(
+                            isinstance(caption, str)
+                            and caption.strip()
+                            and isinstance(url, str)
+                            and url.startswith("https://")
+                            for caption, url in images.items()
+                        )
+                    )
+                )
+                for prompt, images in prompt_images.items()
+            ):
+                raise ValueError(
+                    f"Question {index} prompt_images must map prompts to HTTPS image URLs or labeled HTTPS image URLs."
+                )
+            if prompt_images:
+                validated_question["prompt_images"] = prompt_images
 
         if mini_game == "list_answers":
             answers = question.get("answers")

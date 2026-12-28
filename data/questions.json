@@ -1,30 +1,30 @@
 [
   {
-    "category": "2026 Wrapped",
+    "category": "Santa's 2026 Wrapped",
     "question": "Who won Best Actor at the 2026 Oscars?",
     "options": ["Ethan Hawke", "Michael B. Jordan", "Timothee Chalamet", "Wagner Moura"],
     "answer": "Michael B. Jordan"
   },
   {
-    "category": "2026 Wrapped",
+    "category": "Santa's 2026 Wrapped",
     "question": "The 2026 midterms made history with the \"Blue Wave\" in many traditionally Republican states. One state elected its first Democratic Senator in 94 years. Which state was it?",
     "options": ["Kansas", "Mississippi", "South Carolina", "Texas"],
     "answer": "Kansas"
   },
   {
-    "category": "2026 Wrapped",
+    "category": "Santa's 2026 Wrapped",
     "question": "In  January, Zohran Mamdani became the first Muslim and Asian American mayor of New York City. Before politics, he led a hip-hop career under the stage name _________. ",
     "options": ["Papa Zo", "Young Cardamom", "Lil' Jaan", "Young Yaar"],
     "answer": "Young Cardamom"
   },
   {
-    "category": "2026 Wrapped",
+    "category": "Santa's 2026 Wrapped",
     "question": "Ella Langley's \"Choosin' Texas\" became 2026's longest-running No. 1 hit, but not in NYC or LA. Which of these artists topped the charts there instead?",
     "options": ["Drake - \"Janice - STFU\"","Taylor Swift - \"Opalite\"", "Olivia Dean - \"Man I Need\"", "Olivia Rodrigo - \"Stupid Song\""],
     "answer": "Olivia Rodrigo - \"Stupid Song\""
   },
   {
-    "category": "2026 Wrapped",
+    "category": "Santa's 2026 Wrapped",
     "question": "In Game 4 of the 2026 NBA Finals, the New York Knicks beat the San Antonio Spurs 107-106 on a tip-in with 1.2 seconds left. Which Knicks player made the winning basket?",
     "image": "og-anunoby-nba-finals-tip-in-for-the-win-joe-murphy.jpg",
     "answer": "OG Anunoby",
@@ -45,21 +45,22 @@
   },
   {
     "category": "Hold my Eggnog",
+    "question": "CHARADES! One teammate acts while the rest guess.",
+    "rules": "The actor secretly views the prompt. No talking! The team has 45 seconds to guess.",
+    "mini_game": "charades",
+    "answer": "Untangling Christmas lights while wearing winter mittens"
+  },
+  {
+    "category": "Hold my Eggnog",
     "question": "WHISPER DOWN THE LANE: The host whispers a phrase to the first player on your team, who whispers to the next, and so on. The last player says it out loud.",
     "answer": "73 snowomen sold seven sleighs to 6 sleepy elves on Sunday"
   },
   {
     "category": "Hold my Eggnog",
-    "question": "CHARADES! One teammate acts while the rest guess.",
-    "rules": "The actor secretly views the prompt. No talking! The team has 45 seconds to guess.",
-    "mini_game": "charades",
-    "answer": "Untangling Christmas lights while wearing oven mitts"
-  },
-  {
-    "category": "Hold my Eggnog",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "DON'T LAUGH: Pick a player from another team. Your team has 30 seconds to make them laugh using only words, faces, and sounds. No touching. If they crack, you win. If they hold, they win.",
+    "rules": "Start the 30-second timer. If the target laughs, the challenging team wins. Otherwise, the target's team wins.",
+    "mini_game": "challenge",
+    "timer_seconds": 30
   },
   {
     "category": "Where in the World is Santa?",
@@ -93,12 +94,13 @@
   },
   {
     "category": "Where in the World is Santa?",
-    "question": "Where in the world is Santa? Open WorldGuessr and find out!",
-    "rules": "The guessing team, and the team in last place get to guess, closest team wins.",
-    "host_notes": "Open WorldGuessr and start a party, make it Classic Mode, team closest wins, each team gets a chance to guess.",
+    "question": "WORLDGUESSR SHOWDOWN! Where in the world is Santa?",
+    "rules": "Play WorldGuessr in Classic mode. Both players guess the same location. The closest guess wins the points for their team.",
+    "teaser": "MYSTERY CHALLENGE! Pick a player from your team, then choose a player from another team to compete.",
     "link": "https://www.worldguessr.com/",
     "link_label": "OPEN WORLDGUESSR",
-    "manual_points": true
+    "mini_game": "challenge",
+    "mystery": true
   },
     {
     "category": "Elves' Workshop Playlist",
@@ -127,10 +129,11 @@
   },
   {
     "category": "Elves' Workshop Playlist",
-    "question": "PUT IN ORDER, oldest to newest: 'All I Want for Christmas Is You,' 'Rudolph the Red-Nosed Reindeer,' 'Last Christmas,' and 'Jingle Bell Rock.'",
-    "rules": "Type all four songs in order. The exact order wins $1,000.",
+    "question": "PUT IN ORDER, oldest to newest: 1) All I Want for Christmas Is You; 2) Rudolph the Red-Nosed Reindeer; 3) Last Christmas; 4) Jingle Bell Rock.",
+    "rules": "Type the song numbers in order, for example: 1, 2, 3, 4. The exact order wins $1,000.",
     "answer": "Rudolph (1949), Jingle Bell Rock (1957), Last Christmas (1984), All I Want for Christmas Is You (1994)",
     "accepted_answers": [
+      "2, 4, 3, 1",
       "Rudolph, Jingle Bell Rock, Last Christmas, All I Want for Christmas Is You",
       "Rudolph the Red-Nosed Reindeer, Jingle Bell Rock, Last Christmas, All I Want for Christmas Is You"
     ]
@@ -166,8 +169,24 @@
   },
   {
     "category": "Mrs. Claus is Drunk",
-    "question": "VOICEMAIL DECODE: 'Pleez tell thuh el-vz thuh sleigh iz nawt uh haht tub. Hoo gawt mah sli-puhz?'",
+    "question": "VOICEMAIL DECODE: 'Pleez tell thuh el-vz thuh sleigh iz nawt uh haht tub. Hooz gawt mah sli-puhz?'",
     "answer": "Please tell the elves the sleigh is not a hot tub. Who's got my slippers?"
+  },
+    {
+    "category": "Mrs. Claus is Drunk",
+    "question": "Who's in the mix? Name both celebrities blended into this face!",
+    "rules": "Name both celebrities to win. One wrong name ends your turn and the next team can steal.",
+    "image": "celebrity-mashup.webp",
+    "mini_game": "list_answers",
+    "answers": ["Benedict Cumberbatch", "Tom Hiddleston"],
+    "answer_aliases": {
+      "Benedict Cumberbatch": ["Cumberbatch"],
+      "Tom Hiddleston": ["Hiddleston"]
+    },
+    "answer_images": {
+      "Benedict Cumberbatch": "cumberbatch.webp",
+      "Tom Hiddleston": "hiddleston.webp"
+    }
   },
   {
     "category": "Mrs. Claus is Drunk",
@@ -226,30 +245,41 @@
   },
   {
     "category": "Mrs. Claus is Drunk",
-    "question": "Who's in the mix? Name both celebrities blended into this face!",
-    "rules": "Name both celebrities to win. One wrong name ends your turn and the next team can steal.",
-    "image": "celebrity-mashup.webp",
-    "mini_game": "list_answers",
-    "answers": ["Benedict Cumberbatch", "Tom Hiddleston"],
-    "answer_aliases": {
-      "Benedict Cumberbatch": ["Cumberbatch"],
-      "Tom Hiddleston": ["Hiddleston"]
-    },
-    "answer_images": {
-      "Benedict Cumberbatch": "cumberbatch.webp",
-      "Tom Hiddleston": "hiddleston.webp"
+    "question": "BILLY ON THE STREET LIGHTNING ROUND!",
+    "rules": "You will be given 10 questions. Answer all 10 within 60 seconds and get at least 7 correct to win $800. \n**Opinions count; make sure you say the correct one!**",
+    "mini_game": "lightning_round",
+    "prompts": [
+      "Which :yellow[celebrity] would be the :yellow[worst person] to sit next to on a :yellow[plane]?",
+      "Which :yellow[holiday food] would lose a :yellow[wrestling match]?",
+      "Do you agree that :yellow[Raccoons] should have :yellow[higher paying salaries]?",
+      "Is :yellow[Dwayne \"The Rock\" Johnson] really as :yellow[big] as he says he is?",
+      "Are :yellow[Forks, Knives, & Spoons] in a thruple, or is it a couple with a :yellow[gay best friend?]?",
+      "Have you ever had :yellow[Ligma]?",
+      "Is :yellow[Eeyore] from :yellow[Winnie the Pooh] actually :yellow[depressed], or acting sad to fulfill his :yellow[narcissitic tendencies]?",
+      ":yellow[DON'T LOOK!]",
+      "If you had to :blue-background[Kiss, Marry, Kill] :yellow[Bob Ross], :yellow[Bob the Minion], and :yellow[Bob the Builder], who would you pick for each?",
+      "If infomercial pitchman :yellow[Billy Mays] ran for president, would he be a better candidate for the :yellow[Marijuana Now Party or Labor Party]?"
+    ],
+    "prompt_images": {
+      ":yellow[DON'T LOOK!]": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTUt9zXsxChsfgbJbKzppOEdNcslGw2TB2WtKAkN9S21w&s=10",
+      "Which :yellow[celebrity] would be the :yellow[worst person] to sit next to on a :yellow[plane]?": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQGE5PT0APwAWQSGv5wWg_2j7xrFLeNHB21J1kK9OLLnw&s=10",
+      "Which :yellow[holiday food] would lose a :yellow[wrestling match]?": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcStlSqKsXLVDnUXh7ZZqbOlR1jJHDl4boZcj4Uxde_X8g&s=10",
+      "Do you agree that :yellow[Raccoons] should have :yellow[higher paying salaries]?": "https://i.ytimg.com/vi/YOTTnXxBVnc/sddefault.jpg",
+      "Have you ever had :yellow[Ligma]?": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRHDZx9BZltL33sIuh-7Z-_tpjyALJMx-KIBHMH6HJrZQ&s=10",
+      "Is :yellow[Dwayne \"The Rock\" Johnson] really as :yellow[big] as he says he is?": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSiMRdgqGSkezojmia2C6PrYxRAJnz4Tfk7tLbKbhBUOw&s=10",
+      "Is :yellow[Eeyore] from :yellow[Winnie the Pooh] actually :yellow[depressed], or acting sad to fulfill his :yellow[narcissitic tendencies]?": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQIgzqtsIuR7A1nsr5MBYanPzKs1GLXDh21_59lP5ycFg&s=10",
+      "If infomercial pitchman :yellow[Billy Mays] ran for president, would he be a better candidate for the :yellow[Marijuana Now Party or Labor Party]?": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Billy_Mays_Portrait_Cropped.jpg/500px-Billy_Mays_Portrait_Cropped.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+      "If you had to :blue-background[Kiss, Marry, Kill] :yellow[Bob Ross], :yellow[Bob the Minion], and :yellow[Bob the Builder], who would you pick for each?": {
+        "Bob Ross": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSN5ZZv0UnyM1k3N6zbWVB5Mjv7-e1UU-6UVQgKqWnq5A&s=10",
+        "Bob the Minion": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ3tbMPUOYsv_Q2FKMZSv9Jy7bHwmBWa5yAMholiBJ2wA&s=10",
+        "Bob the Builder": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7F9wFi_k_Gy4rr_rYOPEWQSakC8CWW2aEgQ-lLHDsGQ&s=10"
+      }
     }
   },
   {
     "category": "Mrs. Claus is Drunk",
-    "question": "",
-    "options": [""],
-    "answer": ""
-  },
-  {
-    "category": "Mrs. Claus is Drunk",
-    "question": "",
-    "options": [""],
-    "answer": ""
+    "question": "NAUGHTY OR NICE (ALL TEAMS): You have 90 seconds to convince teams to be NAUGHTY or NICE.\nChoose if you want to steal points, or try and protect your own points!\nAfter 90 seconds, each team secretly picks NICE or NAUGHTY. \nWrite your answer on a piece of paper.",
+    "rules": "\n**All Nice:** Each last-place team gains 1,000.\n**All Naughty:** Each first-place team loses 1,000.\n**Mixed:** Each Naughty team steals 300, split as evenly as possible among Nice teams.",
+    "mini_game": "naughty_or_nice"
   }
 ]

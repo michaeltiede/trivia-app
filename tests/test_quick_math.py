@@ -34,6 +34,8 @@ class QuickMathTests(unittest.TestCase):
     def start_game(self):
         app_path = Path(__file__).resolve().parent.parent / "app.py"
         app = AppTest.from_file(str(app_path), default_timeout=15).run()
+        app.button(key="start_game").click().run()
+        app.button(key="save_teams").click().run()
         app.button(key="clue_2_1").click().run()
         self.assertIn("10 correct in 30 seconds", app.subheader[0].value)
         next(button for button in app.button if button.label == "Start 30 seconds").click().run()

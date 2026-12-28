@@ -19,11 +19,13 @@ streamlit run app.py
 
 Streamlit opens the app in your browser. Questions are stored in `data/questions.json`. Each question has a category, question, list of options, and correct answer. Add or edit entries there to customize the quiz.
 
+New sessions begin on a welcome page with the rules, categories, and question types. Select **START GAME**, set up the teams, and save them to open the board. Select **HOW TO PLAY** at any time to return to the welcome page without resetting scores.
+
 To show a picture with a question, save the image in the `data` folder and add an `image` field with its file name:
 
 ```json
 {
-  "category": "2026 Wrapped",
+  "category": "Santa's 2026 Wrapped",
   "question": "Which Knicks player made the winning basket?",
   "image": "my-photo.jpg",
   "options": ["Jalen Brunson", "OG Anunoby"],
@@ -33,7 +35,7 @@ To have players type their answer instead of picking from a list, leave out `opt
 
 ```json
 {
-  "category": "2026 Wrapped",
+  "category": "Santa's 2026 Wrapped",
   "question": "Which Knicks player made the winning basket?",
   "answer": "OG Anunoby",
   "accepted_answers": ["Anunoby", "OG"]
@@ -55,6 +57,8 @@ For an outside game (like WorldGuessr), add a `link` to show a button that opens
 }
 ```
 
+In `rules`, surround text with `**` to highlight it.
+
 For a "guess the state" mini game, set `mini_game` to `"guess_the_state"`. The clue shows an outline of the US with a random dot. Teams type the state (full name or two-letter abbreviation). State lines appear, with the right state highlighted, once the clue is over:
 
 ```json
@@ -68,6 +72,12 @@ For a "guess the state" mini game, set `mini_game` to `"guess_the_state"`. The c
 Use `"guess_the_country"` instead for a globe with a random dot in a random country. Common names count (for example "USA", "UK", "DRC"). Once the clue is over, the map zooms in, country borders appear, and the right country is highlighted.
 
 For a timed math clue, set `mini_game` to `"quick_math"`. The selected team has 30 seconds to answer 10 random arithmetic problems correctly. Wrong answers appear in red and the game moves on; if time runs out, another team can steal with a fresh 30 seconds.
+
+For a `"lightning_round"` clue, provide 10 distinct questions in `prompts`. The app shuffles them and starts a 60-second countdown. The host marks each spoken response **Correct** or **Incorrect**; answering all 10 in time with at least 7 correct wins the clue.
+
+To show an image below a lightning-round prompt, add `prompt_images` mapping the exact prompt to an HTTPS image URL. For several labeled images, map the prompt to an object of captions and HTTPS image URLs instead.
+
+For `"naughty_or_nice"`, teams have 90 seconds to negotiate before revealing their choices simultaneously. The host enters those choices and the app applies the scores: all Nice gives each last-place team 1,000; all Naughty takes 1,000 from each first-place team; otherwise each Naughty team gains 300, split as evenly as possible among Nice teams. Any leftover points are taken from Nice teams in team order.
 
 For charades, set `mini_game` to `"charades"` and put the secret prompt in `answer`. The actor reveals and hides the prompt while teammates look away, then starts the 45-second timer. The host clicks **Team guessed correctly** before time runs out to award the clue's points.
 
@@ -108,4 +118,6 @@ For a head-to-head mini game (arm wrestling, rock-paper-scissors, and so on), se
 }
 ```
 
-With `"mystery": true`, the clue shows only a teaser until the teams are picked and the host clicks **REVEAL CHALLENGE**. Use `teaser` to change the teaser text.
+With `"mystery": true`, the clue shows only a teaser until the teams are picked and the host clicks **REVEAL CHALLENGE**. The question, rules, and any link remain hidden until then. Use `teaser` to change the teaser text.
+
+Add `"timer_seconds": 30` to a challenge to show a countdown. After starting it, the host selects the winner; when time expires, the app prompts the host to choose a winner.

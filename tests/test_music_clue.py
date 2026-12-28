@@ -48,6 +48,8 @@ class MusicClueTests(unittest.TestCase):
                 "utils.game_logic.load_questions", return_value=questions
             ):
                 app = AppTest.from_file(str(app_path), default_timeout=15).run()
+                app.button(key="start_game").click().run()
+                app.button(key="save_teams").click().run()
                 app.button(key="clue_4_0").click().run()
                 self.assertTrue(any("Audio file is missing" in item.value for item in app.warning))
 
@@ -64,6 +66,8 @@ class MusicClueTests(unittest.TestCase):
     def test_youtube_player_is_displayed(self):
         app_path = Path(__file__).resolve().parent.parent / "app.py"
         app = AppTest.from_file(str(app_path), default_timeout=15).run()
+        app.button(key="start_game").click().run()
+        app.button(key="save_teams").click().run()
         app.button(key="clue_4_0").click().run()
         self.assertFalse(app.exception)
         videos = app.get("video")
