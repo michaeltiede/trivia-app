@@ -1191,7 +1191,7 @@ st.markdown(
     }
     .reset-board-button {
         position: fixed;
-        right: 16px;
+        left: 16px;
         bottom: 16px;
         z-index: 1000;
         display: inline-flex;
@@ -1287,7 +1287,7 @@ st.markdown(
             width: 210px;
         }
         .reset-board-button {
-            right: 12px;
+            left: 12px;
             bottom: 12px;
         }
     }
