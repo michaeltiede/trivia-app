@@ -42,7 +42,7 @@ if "winner_by_clue" not in st.session_state:
 
 TEAM_COLORS = [
     "#FF4D4D", "#50C878", "#B57EDC", "#54A0FF", "#FF9F43",
-    "#48DBFB", "#26C6DA", "#FD79A8", "#00CEC9", "#A3CB38",
+    "#79E2FF", "#FFD84D", "#FD79A8", "#F7F9FF", "#A3CB38",
     "#E17055", "#D63031",
 ]
 
