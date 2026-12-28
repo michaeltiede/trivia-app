@@ -21,6 +21,18 @@ Streamlit opens the app in your browser. Questions are stored in `data/questions
 
 New sessions begin on a welcome page with the rules, categories, and question types. Select **START GAME**, set up the teams, and save them to open the board. Select **HOW TO PLAY** at any time to return to the welcome page without resetting scores.
 
+The board's **BONUS ROUND** lets each team wager up to its current score before the question is revealed. Teams with zero or negative scores can wager zero. Each team types an answer; correct answers gain the wager and incorrect answers lose it. To configure the question, replace the contents of `data/bonus_question.json` with:
+
+```json
+{
+  "question": "Your bonus question?",
+  "answer": "Correct answer",
+  "accepted_answers": ["Another accepted answer"]
+}
+```
+
+`accepted_answers` is optional. Leave the file as `{}` until the question is ready. Resetting the board or game also resets the bonus round.
+
 To show a picture with a question, save the image in the `data` folder and add an `image` field with its file name:
 
 ```json

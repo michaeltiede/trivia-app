@@ -1,4 +1,5 @@
 from collections import defaultdict
+import json
 from math import ceil
 from random import sample
 import re
@@ -58,6 +59,34 @@ def answer_input(question, label: str, key: str | None = None) -> str | None:
         return st.radio(label, question["options"], index=None, key=key)
     typed_answer = st.text_input(label.replace("Choose", "Type"), key=key)
     return typed_answer.strip() or None
+
+
+def show_question_title(title: str) -> None:
+    with st.container(key="question-title"):
+        st.subheader(title)
+
+
+def load_bonus_question():
+    with (DATA_DIR / "bonus_question.json").open(encoding="utf-8") as file:
+        data = json.load(file)
+    if data == {}:
+        return None
+    if (
+        not isinstance(data, dict)
+        or not isinstance(data.get("question"), str)
+        or not data["question"].strip()
+        or not isinstance(data.get("answer"), str)
+        or not data["answer"].strip()
+        or not isinstance(data.get("accepted_answers", []), list)
+        or not all(isinstance(answer, str) and answer.strip() for answer in data.get("accepted_answers", []))
+    ):
+        raise ValueError("Provide a question, an answer, and optional accepted_answers as a list of text.")
+    return {
+        "category": "Bonus Round",
+        "question": data["question"],
+        "answer": data["answer"],
+        "accepted_answers": data.get("accepted_answers", []),
+    }
 
 
 DEFAULT_MYSTERY_TEASER = "MYSTERY CHALLENGE! Pick a player from your team, then pick a team to challenge."
@@ -799,6 +828,8 @@ if "lightning_games" not in st.session_state:
     st.session_state.lightning_games = {}
 if "naughty_or_nice_games" not in st.session_state:
     st.session_state.naughty_or_nice_games = {}
+if "bonus_round" not in st.session_state:
+    st.session_state.bonus_round = None
 
 old_prefix = "2026 Wrapped_"
 new_prefix = "Santa's 2026 Wrapped_"
@@ -823,6 +854,7 @@ if st.query_params.get("reset_board") == "1":
     st.session_state.charades_games = {}
     st.session_state.lightning_games = {}
     st.session_state.naughty_or_nice_games = {}
+    st.session_state.bonus_round = None
     st.session_state.selected_question = None
     st.session_state.question_answered = False
     st.session_state.last_answer_correct = False
@@ -844,7 +876,13 @@ st.markdown(
         --soft-white: #F7F9FF;
     }
     .stApp {
-        background: radial-gradient(circle at top, #123B91 0, #071B52 52%, #05143D 100%);
+        background-image:
+            radial-gradient(circle at 20px 30px, rgba(255, 255, 255, 0.75) 1.5px, transparent 2px),
+            radial-gradient(circle at 70px 90px, rgba(255, 255, 255, 0.5) 1px, transparent 1.5px),
+            radial-gradient(circle at 110px 40px, rgba(255, 255, 255, 0.6) 2px, transparent 2.5px),
+            radial-gradient(circle at top, #123B91 0, #071B52 52%, #05143D 100%);
+        background-size: 145px 145px, 185px 185px, 250px 250px, 100% 100%;
+        background-attachment: fixed;
         color: white;
     }
     .block-container {
@@ -888,6 +926,15 @@ st.markdown(
     .st-key-welcome-content h3 {
         padding: 0.2rem 0;
     }
+    .st-key-welcome-content [data-testid="stHeading"] [data-testid="stMarkdownContainer"]:has(h3) {
+        margin-bottom: 0;
+    }
+    .st-key-welcome-content [data-testid="stColumn"]:has(.welcome-rules) h3 {
+        color: #FF9B9B !important;
+    }
+    .st-key-welcome-content [data-testid="stColumn"]:has(.welcome-categories) h3 {
+        color: #8FFFC1 !important;
+    }
     .welcome-rules, .welcome-categories {
         border-radius: 6px;
         color: #F7F9FF;
@@ -896,11 +943,11 @@ st.markdown(
         padding: 12px 16px;
     }
     .welcome-rules {
-        background: rgba(130, 20, 30, 0.4);
+        background: rgba(141, 29, 43, 0.8);
         border-left: 4px solid #FF9B9B;
     }
     .welcome-categories {
-        background: rgba(12, 120, 70, 0.3);
+        background: rgba(7, 91, 50, 0.8);
         border-left: 4px solid #8FFFC1;
     }
     .welcome-rules div + div, .welcome-categories div + div {
@@ -911,6 +958,33 @@ st.markdown(
     }
     .welcome-categories strong {
         color: #8FFFC1;
+    }
+    .st-key-question-title [data-testid="stHeading"] p,
+    .st-key-lightning-prompt [data-testid="stHeading"] p {
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.4;
+        margin-top: 6px;
+        white-space: pre-line;
+    }
+    .st-key-bonus_round_button div.stButton {
+        height: 90px;
+        min-height: 90px;
+    }
+    .st-key-bonus_round_button div.stButton > button {
+        background: linear-gradient(110deg, #9c1825, #126b38) !important;
+        border: 3px solid #FFD84D !important;
+        border-radius: 12px;
+        height: 90px;
+        min-height: 90px;
+        max-height: 90px;
+        line-height: 90px;
+    }
+    .st-key-bonus_round_button button p {
+        color: white !important;
+        font-size: 30px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
     }
     .st-key-countdown [data-testid="stMetric"] {
         background: #FFD84D;
@@ -932,7 +1006,7 @@ st.markdown(
         line-height: 1.15;
     }
     .category {
-        background: #123B91;
+        background: #145336;
         color: white;
         text-align: center;
         font-size: clamp(17px, 1.6vw, 22px);
@@ -941,7 +1015,7 @@ st.markdown(
         height: 86px;
         min-height: 86px;
         margin-bottom: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.35);
+        border: 2px solid #dcbf67;
         border-radius: 6px;
         display: flex;
         align-items: center;
@@ -960,9 +1034,9 @@ st.markdown(
         margin: 0;
     }
     div.stButton > button {
-        background-color: var(--panel-blue);
+        background: linear-gradient(110deg, #9c1825, #126b38);
         color: #FFD84D;
-        border: 1px solid rgba(255, 255, 255, 0.72);
+        border: 1px solid #e4c76d;
         border-radius: 6px;
         height: 68px;
         min-height: 68px;
@@ -972,7 +1046,7 @@ st.markdown(
         font-weight: 800;
         line-height: 68px;
         box-shadow: 0 5px 12px rgba(0, 0, 0, 0.16);
-        transition: transform 120ms ease, background-color 120ms ease;
+        transition: transform 120ms ease, filter 120ms ease;
     }
     div.stButton > button p {
         color: #FFD84D !important;
@@ -980,19 +1054,19 @@ st.markdown(
         line-height: inherit;
         text-align: center;
     }
-    div.stButton > button:hover {
-        background-color: #2457B8;
+    div.stButton > button:not(:disabled):hover {
+        filter: brightness(1.2);
         color: #FFD84D;
-        border-color: var(--gold);
+        border-color: #fff0b0;
         transform: translateY(-1px);
     }
     div.stButton > button:disabled {
         height: 68px;
         min-height: 68px;
         max-height: 68px;
-        background-color: #0B2A68;
+        background: #12392d;
         color: #FFD84D;
-        border: 2px solid #FFFFFF;
+        border: 2px solid #9faea3;
         box-shadow: none;
     }
     [data-testid="stHorizontalBlock"] {
@@ -1043,6 +1117,8 @@ st.markdown(
         padding: 18px;
     }
     [data-testid="stFormSubmitButton"] button {
+        background: linear-gradient(110deg, #9c1825, #126b38);
+        border-color: #e4c76d;
         min-height: 46px;
         width: auto;
         padding: 0 24px;
@@ -1100,18 +1176,18 @@ st.markdown(
         align-items: center;
     }
     [data-testid="stLinkButton"] a {
-        background: #FFD84D !important;
-        border: 2px solid #FFFFFF !important;
+        background: linear-gradient(110deg, #9c1825, #126b38) !important;
+        border: 2px solid #e4c76d !important;
         min-height: 56px;
         box-shadow: 0 6px 16px rgba(255, 216, 77, 0.3);
     }
     [data-testid="stLinkButton"] a p {
-        color: #071B52 !important;
+        color: #FFD84D !important;
         font-size: 22px;
         font-weight: 900;
     }
     [data-testid="stLinkButton"] a:hover {
-        background: #FFE680 !important;
+        filter: brightness(1.2);
     }
     .reset-board-button {
         position: fixed;
@@ -1125,7 +1201,7 @@ st.markdown(
         padding: 0 12px;
         border: 1px solid #FFD84D;
         border-radius: 6px;
-        background: #071B52;
+        background: #721b25;
         color: #FFD84D !important;
         font-size: 13px;
         font-weight: 800;
@@ -1133,7 +1209,7 @@ st.markdown(
         box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
     }
     .reset-board-button:hover {
-        background: #2457B8;
+        background: #a52c35;
         color: white !important;
         border-color: white;
     }
@@ -1167,7 +1243,7 @@ st.markdown(
         grid-template-columns: 44px minmax(58px, 1fr) auto;
         align-items: center;
         gap: 7px;
-        background: rgba(18, 59, 145, 0.94);
+        background: #103f30;
         border: 1px solid rgba(255, 255, 255, 0.22);
         border-left: 4px solid #FFD84D;
         border-radius: 6px;
@@ -1219,6 +1295,89 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+if st.session_state.page in ("question", "bonus"):
+    st.markdown(
+        """
+        <style>
+        [data-testid="stHeading"] h2,
+        [data-testid="stHeading"] h3,
+        .st-key-question-title [data-testid="stHeading"] p,
+        .st-key-lightning-prompt [data-testid="stHeading"] p {
+            color: #FFD84D !important;
+            font-weight: 900;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+elif st.session_state.page == "board":
+    st.markdown(
+        """
+        <style>
+        [data-testid="stMainBlockContainer"] {
+            padding-left: clamp(16px, calc(832px - 50vw), 240px) !important;
+            padding-bottom: 8px;
+        }
+        h1 {
+            font-size: clamp(26px, 4.5vh, 40px) !important;
+            padding: 2px 0 !important;
+        }
+        hr {
+            margin: 4px 0 !important;
+        }
+        div.stButton,
+        div.stButton > button,
+        div.stButton > button:disabled {
+            height: clamp(36px, 6vh, 52px);
+            min-height: clamp(36px, 6vh, 52px);
+            max-height: clamp(36px, 6vh, 52px);
+            line-height: 1.1;
+        }
+        div.stButton > button p {
+            font-size: clamp(14px, 2.4vh, 20px);
+        }
+        [data-testid="stHorizontalBlock"]:has(.st-key-nav_welcome) button p {
+            font-size: clamp(11px, 1.3vw, 16px);
+        }
+        .category {
+            height: 60px;
+            min-height: 60px;
+            margin-bottom: 16px;
+            padding: 4px;
+            font-size: clamp(14px, 1.4vw, 19px);
+        }
+        .category.category-long {
+            padding: 4px;
+            font-size: clamp(13px, 1.3vw, 17px);
+        }
+        .st-key-bonus_round_button div.stButton,
+        .st-key-bonus_round_button div.stButton > button {
+            height: clamp(48px, 8vh, 64px);
+            min-height: clamp(48px, 8vh, 64px);
+            max-height: clamp(48px, 8vh, 64px);
+            line-height: 1.1;
+        }
+        .st-key-bonus_round_button div.stButton > button p {
+            font-size: clamp(20px, 3.8vh, 28px);
+        }
+        .live-score-panel {
+            position: fixed;
+            top: 88px;
+            left: 16px;
+            width: 210px;
+            margin-bottom: 0;
+        }
+        .live-score-strip {
+            flex-direction: column;
+            flex-wrap: nowrap;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 st.title("MICHAELS WILD TRIVIA!")
 
@@ -1363,7 +1522,7 @@ elif st.session_state.page == "board":
                         .st-key-{button_key} button {{
                             border: 4px solid {team_color} !important;
                             box-shadow: 0 0 14px {team_color} !important;
-                            background: #0B2A68 !important;
+                            background: #12392d !important;
                             color: #FFD84D !important;
                         }}
                         """
@@ -1375,10 +1534,92 @@ elif st.session_state.page == "board":
             unsafe_allow_html=True,
         )
 
+    if st.button("BONUS ROUND", key="bonus_round_button", width="stretch"):
+        st.session_state.page = "bonus"
+        st.rerun()
+
     st.markdown(
         '<a class="reset-board-button" href="?reset_board=1" target="_top">RESET BOARD</a>',
         unsafe_allow_html=True,
     )
+
+elif st.session_state.page == "bonus":
+    st.header("BONUS ROUND")
+    game = st.session_state.bonus_round
+    if game is None:
+        try:
+            bonus_question = load_bonus_question()
+        except (OSError, ValueError) as error:
+            st.error(f"Cannot load the bonus question: {error}")
+        else:
+            if bonus_question is None:
+                st.info("The bonus question is coming soon!")
+            elif len(set(st.session_state.teams)) != len(st.session_state.teams):
+                st.error("Team names must be unique before starting the bonus round.")
+            else:
+                st.session_state.bonus_round = {
+                    "status": "wagers",
+                    "teams": list(st.session_state.teams),
+                    "scores": dict(st.session_state.scores),
+                    "question": bonus_question,
+                }
+                st.rerun()
+    elif game["status"] != "done" and (
+        game["teams"] != st.session_state.teams or game["scores"] != st.session_state.scores
+    ):
+        st.warning("Teams or scores changed during the bonus round. Restart it to enter new wagers.")
+        if st.button("Restart bonus round"):
+            st.session_state.bonus_round = None
+            st.rerun()
+    elif game["status"] == "wagers":
+        st.subheader("ENTER WAGERS")
+        st.caption("Each team may wager up to its current score. Teams with zero or fewer points may wager 0.")
+        with st.form("bonus_wagers"):
+            wagers = {}
+            for index, team in enumerate(game["teams"]):
+                wagers[team] = st.number_input(
+                    team,
+                    min_value=0,
+                    max_value=max(0, game["scores"][team]),
+                    value=0,
+                    step=1,
+                    key=f"bonus_wager_{index}",
+                )
+            wager_submitted = st.form_submit_button("LOCK WAGERS & REVEAL QUESTION", type="primary")
+        if wager_submitted:
+            game["wagers"] = wagers
+            game["status"] = "answers"
+            st.rerun()
+    elif game["status"] == "answers":
+        show_question_title(game["question"]["question"])
+        st.caption("Each team types an answer. Answers stay hidden until everyone submits.")
+        with st.form("bonus_answers"):
+            answers = {
+                team: st.text_input(team, type="password", key=f"bonus_answer_{index}")
+                for index, team in enumerate(game["teams"])
+            }
+            answers_submitted = st.form_submit_button("REVEAL RESULTS", type="primary")
+        if answers_submitted:
+            if any(not answer.strip() for answer in answers.values()):
+                st.warning("Enter an answer for every team.")
+            else:
+                game["results"] = {}
+                for team in game["teams"]:
+                    correct = is_correct(game["question"], answers[team])
+                    change = game["wagers"][team] * (1 if correct else -1)
+                    st.session_state.scores[team] += change
+                    game["results"][team] = {"answer": answers[team], "correct": correct, "change": change}
+                game["status"] = "done"
+                st.rerun()
+    else:
+        show_question_title(game["question"]["question"])
+        st.write(f"Correct answer: {game['question']['answer']}")
+        for team in game["teams"]:
+            result = game["results"][team]
+            outcome = "Correct" if result["correct"] else "Incorrect"
+            st.write(f"{team}: {result['answer']} — {outcome}, {result['change']:+,} points")
+        if st.button("Return to board", type="primary"):
+            return_to_board()
 
 elif st.session_state.page == "question":
     selected = st.session_state.selected_question
@@ -1425,9 +1666,9 @@ elif st.session_state.page == "question":
     with st.container(border=not lightning_active):
         if not lightning_active:
             if mystery_hidden:
-                st.subheader(question.get("teaser", DEFAULT_MYSTERY_TEASER))
+                show_question_title(question.get("teaser", DEFAULT_MYSTERY_TEASER))
             else:
-                st.subheader(question["question"])
+                show_question_title(question["question"])
         if question.get("image") and not mystery_hidden:
             image_path = DATA_DIR / question["image"]
             if image_path.is_file():
@@ -2004,6 +2245,7 @@ elif st.session_state.page in ("settings", "setup"):
         st.session_state.charades_games = {}
         st.session_state.lightning_games = {}
         st.session_state.naughty_or_nice_games = {}
+        st.session_state.bonus_round = None
         st.session_state.scores = {
             team: 0 for team in st.session_state.teams
         }
