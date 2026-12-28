@@ -1,27 +1,64 @@
-# Trivia Time
+# Michael's Wild Trivia
 
-A simple trivia quiz built with Streamlit.
+A Christmas-themed, team trivia game with a game board, live scores, pictures, music, and mini-games.
 
-## Run locally
+**[Play the game](https://xmas-trivia.streamlit.app/)**
 
-From the project folder, activate the virtual environment and install the dependency:
+![Trivia board with categories, point values, team rankings, and bonus round](board-screenshot.png)
 
-```bash
-source .venv/Scripts/activate
-python -m pip install -r requirements.txt
+## How to play
+
+1. Select **START GAME**, choose 3–12 teams, enter their names, and save.
+2. The team with the closest birthday picks the first clue. Choose a category and point value, then answer the question or follow the challenge instructions.
+3. A correct answer earns the clue's points. On most questions, another team can steal after a wrong answer. The host judges responses and manages the turns.
+4. Keep playing through the board. Watch the live rankings or open **SCOREBOARD** to see or adjust points.
+5. Play the **BONUS ROUND**: each team locks in a wager before seeing the question, then enters a hidden answer. For the birthday question, the closest guess wins its wager; the others lose theirs. If teams tie for closest, each wins its wager. Teams with zero or negative points can wager zero.
+
+For example, a team might choose a $400 clue, answer correctly, and add 400 points to its score. If it misses, another team can try to steal when the clue allows it.
+
+Use **HOW TO PLAY** to revisit the rules. **RESET BOARD** clears played clues and the bonus round but keeps scores; **Reset game** in settings also clears scores.
+
+## Technical details
+
+The app is built with Python, Streamlit, and Plotly. It loads and validates the clue data at startup, groups clues by category, and assigns point values by their position on the board. Streamlit session state keeps the current teams, scores, played clues, and mini-game progress between interactions. There is no persistent game database: a new browser session or a lost session can start a new game.
+
+- [`app.py`](app.py): Streamlit interface, navigation, scoring, and mini-game flows.
+- [`data/questions.json`](data/questions.json): board clues and their options, answers, media, and mini-game settings.
+- [`data/bonus_question.json`](data/bonus_question.json): bonus question and scoring configuration.
+- [`utils/`](utils/): question validation, answer matching, scoring helpers, and geography logic.
+- [`tests/`](tests/): automated tests for game logic and app flows.
+
+External images, YouTube videos, and linked games require access to their respective hosts.
+
+### Run locally
+
+Install Python 3.11 or newer. From the project folder, create and activate a virtual environment:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
-Start the app:
+On macOS or Linux, use `source .venv/bin/activate` instead of the PowerShell activation command.
+
+Install the dependencies and start the app:
 
 ```bash
+python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Streamlit opens the app in your browser. Questions are stored in `data/questions.json`. Each question has a category, question, list of options, and correct answer. Add or edit entries there to customize the quiz.
+Streamlit opens the app in your browser. To run the tests:
 
-New sessions begin on a welcome page with the rules, categories, and question types. Select **START GAME**, set up the teams, and save them to open the board. Select **HOW TO PLAY** at any time to return to the welcome page without resetting scores.
+```bash
+python -m unittest discover -s tests
+```
 
-The board's **BONUS ROUND** lets each team wager up to its current score before the question is revealed. Teams with zero or negative scores can wager zero. For the birthday clue, each team enters a rank from 1 to 366. The closest team wins its wager and all others lose theirs; if teams tie for closest, each tied team wins its wager.
+### Configure questions
+
+Edit `data/questions.json` to customize the board. Standard questions have a category, question, and answer; `options` is optional. Mini-games and manually scored clues use their own fields, described below.
+
+### Configure the bonus round
 
 To configure an exact-answer bonus question, replace the contents of `data/bonus_question.json` with:
 
@@ -33,7 +70,9 @@ To configure an exact-answer bonus question, replace the contents of `data/bonus
 }
 ```
 
-`accepted_answers` is optional. For a closest-rank question, set `"scoring": "closest_rank"` and provide the correct rank (1–366) as the answer. Add `"image_url"` with an HTTPS address to display an image after wagers are locked. Leave the file as `{}` until a question is ready. Resetting the board or game also resets the bonus round.
+`accepted_answers` is optional. Exact answers earn the wager; incorrect answers lose it. For a closest-rank question, set `"scoring": "closest_rank"` and provide the correct rank (1–366) as the answer. Add `"image_url"` with an HTTPS address to display an image after wagers are locked. Leave the file as `{}` until a question is ready. Resetting the board or game also resets the bonus round.
+
+### Question types and media
 
 To show a picture with a question, save the image in the `data` folder and add an `image` field with its file name:
 
@@ -43,6 +82,8 @@ To show a picture with a question, save the image in the `data` folder and add a
   "question": "Which Knicks player made the winning basket?",
   "image": "my-photo.jpg",
   "options": ["Jalen Brunson", "OG Anunoby"],
+  "answer": "OG Anunoby"
+}
 ```
 
 To have players type their answer instead of picking from a list, leave out `options`. Typed answers ignore capitalization, spaces, and punctuation. Use `accepted_answers` to allow other spellings or nicknames:
